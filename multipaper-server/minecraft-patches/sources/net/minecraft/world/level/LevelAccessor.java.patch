@@ -1,0 +1,39 @@
+--- a/net/minecraft/world/level/LevelAccessor.java
++++ b/net/minecraft/world/level/LevelAccessor.java
+@@ -99,4 +_,36 @@
+     }
+ 
+     net.minecraft.server.level.ServerLevel getMinecraftWorld(); // CraftBukkit
++
++    // MultiPaper start - mark chunks dirty and take control of external chunks when ticks are scheduled
++    private void multiPaperOnScheduleTick(BlockPos pos) {
++        if (this instanceof net.minecraft.server.level.WorldGenRegion) return; // world generation happens off-main and never in external chunks
++        if (this.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) instanceof net.minecraft.world.level.chunk.LevelChunk levelChunk) levelChunk.markUnsaved();
++        puregero.multipaper.MultiPaperExternalBlocksHandler.onBlockScheduled(this.getMinecraftWorld(), pos);
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, net.minecraft.world.level.block.Block block, int delay, net.minecraft.world.ticks.TickPriority priority) {
++        this.multiPaperOnScheduleTick(pos);
++        ScheduledTickAccess.super.scheduleTick(pos, block, delay, priority);
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, net.minecraft.world.level.block.Block block, int delay) {
++        this.multiPaperOnScheduleTick(pos);
++        ScheduledTickAccess.super.scheduleTick(pos, block, delay);
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, net.minecraft.world.level.material.Fluid fluid, int delay, net.minecraft.world.ticks.TickPriority priority) {
++        this.multiPaperOnScheduleTick(pos);
++        ScheduledTickAccess.super.scheduleTick(pos, fluid, delay, priority);
++    }
++
++    @Override
++    default void scheduleTick(BlockPos pos, net.minecraft.world.level.material.Fluid fluid, int delay) {
++        this.multiPaperOnScheduleTick(pos);
++        ScheduledTickAccess.super.scheduleTick(pos, fluid, delay);
++    }
++    // MultiPaper end
+ }

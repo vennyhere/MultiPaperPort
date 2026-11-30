@@ -1,0 +1,29 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -125,7 +_,7 @@
+ 
+         public ViewDistances setLoadViewDistance(final int distance) {
+             // note: load view distance = api view distance + 1
+-            if (distance != -1 && (distance < (2 + 1) || distance > (MoonriseConstants.MAX_VIEW_DISTANCE + 1))) {
++            if (distance != -1 && (distance < (1 + 1) || distance > (MoonriseConstants.MAX_VIEW_DISTANCE + 1))) { // MultiPaper - minimum view distance can actually be 1
+                 throw new IllegalArgumentException(Integer.toString(distance));
+             }
+             return new ViewDistances(this.tickViewDistance, distance, this.sendViewDistance);
+@@ -186,7 +_,7 @@
+ 
+     public void addPlayer(final ServerPlayer player) {
+         TickThread.ensureTickThread(player, "Cannot add player to player chunk loader async");
+-        if (!((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) {
++        if (puregero.multipaper.MultiPaper.isExternalPlayer(player) || !((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) { // MultiPaper - external players don't load chunks
+             return;
+         }
+ 
+@@ -211,7 +_,7 @@
+ 
+     public void removePlayer(final ServerPlayer player) {
+         TickThread.ensureTickThread(player, "Cannot remove player from player chunk loader async");
+-        if (!((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) {
++        if (puregero.multipaper.MultiPaper.isExternalPlayer(player) || !((ChunkSystemServerPlayer)player).moonrise$isRealPlayer()) { // MultiPaper - external players don't load chunks
+             return;
+         }
+ 

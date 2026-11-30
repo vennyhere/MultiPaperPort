@@ -1,0 +1,87 @@
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -91,8 +_,10 @@
+     private @Nullable Supplier<FullChunkStatus> fullStatus;
+     private LevelChunk.@Nullable PostLoadProcessor postLoad;
+     private final Int2ObjectMap<GameEventListenerRegistry> gameEventListenerRegistrySections;
+-    private final LevelChunkTicks<Block> blockTicks;
+-    private final LevelChunkTicks<Fluid> fluidTicks;
++    public net.minecraft.nbt.@Nullable ListTag entitiesToLoad; // MultiPaper
++    public net.minecraft.nbt.@Nullable ListTag blockEntitiesToLoad; // MultiPaper
++    public LevelChunkTicks<Block> blockTicks; // MultiPaper - make public and non-final
++    public LevelChunkTicks<Fluid> fluidTicks; // MultiPaper - make public and non-final
+     private LevelChunk.UnsavedListener unsavedListener = chunkPos -> {};
+     // CraftBukkit start
+     public boolean mustNotSave;
+@@ -402,7 +_,7 @@
+                 boolean flag1 = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
+                 boolean flag2 = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
+                 if (flag && blockState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(blockState)) {
+-                    if (!this.level.isClientSide() && flag2) {
++                    if (!this.level.isClientSide() && flag2 && puregero.multipaper.MultiPaperChunkHandler.blockUpdateChunk == null) { // MultiPaper - don't run removal side effects (eg dropping contents) when applying another server's block update
+                         BlockEntity blockEntity = this.level.getBlockEntity(pos);
+                         if (blockEntity != null) {
+                             blockEntity.preRemoveSideEffects(pos, blockState);
+@@ -414,7 +_,8 @@
+ 
+                 if ((flag || block instanceof BaseRailBlock)
+                     && this.level instanceof ServerLevel serverLevel
+-                    && ((flags & Block.UPDATE_NEIGHBORS) != 0 || flag1)) {
++                    && ((flags & Block.UPDATE_NEIGHBORS) != 0 || flag1)
++                    && puregero.multipaper.MultiPaperChunkHandler.blockUpdateChunk == null) { // MultiPaper - only run removal side effects when we're not applying another server's block update
+                     blockState.affectNeighborsAfterRemoval(serverLevel, pos, flag1);
+                 }
+ 
+@@ -583,6 +_,11 @@
+ 
+     @Override
+     public void removeBlockEntity(BlockPos pos) {
++        // MultiPaper start - allow removing a block entity on unloaded block entities
++        if (this.blockEntitiesToLoad != null) {
++            this.blockEntitiesToLoad.removeIf(tag -> tag instanceof net.minecraft.nbt.CompoundTag compoundTag && pos.equals(BlockEntity.getPosFromTag(this.chunkPos, compoundTag)));
++        }
++        // MultiPaper end
+         if (this.isInLevel()) {
+             BlockEntity blockEntity = this.blockEntities.remove(pos);
+             // CraftBukkit start - SPIGOT-5561: Also remove from pending map
+@@ -636,11 +_,13 @@
+     // CraftBukkit start
+     public void loadCallback() {
+         if (this.loadedTicketLevel) { LOGGER.error("Double calling chunk load!", new Throwable()); } // Paper
++        this.mustNotSave = false; // MultiPaper - Reset mustNotSave on chunk load
+         // Paper start
+         this.loadedTicketLevel = true;
+         // Paper end
+         org.bukkit.Server server = this.level.getCraftServer();
+         // Paper - rewrite chunk system
++        puregero.multipaper.MultiPaperChunkHandler.onChunkLoad(this); // MultiPaper
+         if (server != null) {
+             /*
+              * If it's a new world, the first few chunks are generated inside
+@@ -692,6 +_,7 @@
+ 
+     @Override
+     public boolean isUnsaved() {
++        if (puregero.multipaper.MultiPaper.isChunkExternal(this)) return false; // MultiPaper - only save if no one else owns it
+         // Paper start - rewrite chunk system
+         final long gameTime = this.level.getGameTime();
+         if (((ca.spottedleaf.moonrise.patches.chunk_system.ticks.ChunkSystemLevelChunkTicks)this.blockTicks).moonrise$isDirty(gameTime)
+@@ -751,9 +_,18 @@
+         }
+     }
+ 
++    // MultiPaper start - temporary debug logs for checking if a chunk can be loaded twice
++    private boolean hasBeenLoadedBefore = false;
+     public void setLoaded(boolean loaded) {
++        if (loaded) {
++            if (this.hasBeenLoadedBefore) {
++                LOGGER.warn("Loading a chunk that's already been loaded " + this.level.getWorld().getName() + "," + this.chunkPos.x + "," + this.chunkPos.z, new Exception());
++            }
++            this.hasBeenLoadedBefore = true;
++        }
+         this.loaded = loaded;
+     }
++    // MultiPaper end - temporary debug logs for checking if a chunk can be loaded twice
+ 
+     public Level getLevel() {
+         return this.level;

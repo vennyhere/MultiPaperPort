@@ -1,0 +1,71 @@
+--- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
++++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
+@@ -137,6 +_,15 @@
+     public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData moonrise$startWrite(
+         final int chunkX, final int chunkZ, final CompoundTag compound
+     ) throws IOException {
++        // MultiPaper start - region files are stored on the master server
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            final ChunkPos multiPaperPos = new ChunkPos(chunkX, chunkZ);
++            return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(
++                compound, compound == null ? ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE : ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.WRITE,
++                null, (final RegionFile ignored) -> puregero.multipaper.MultiPaper.writeRegionFileNBT(this.folder.toFile(), multiPaperPos, compound)
++            );
++        }
++        // MultiPaper end - region files are stored on the master server
+         if (compound == null) {
+             return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData(
+                 compound, ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE,
+@@ -178,6 +_,16 @@
+         final int chunkX, final int chunkZ, final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData writeData
+     ) throws IOException {
+         final ChunkPos pos = new ChunkPos(chunkX, chunkZ);
++        // MultiPaper start - region files are stored on the master server
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            if (writeData.write() != null) {
++                writeData.write().run(null);
++            } else {
++                puregero.multipaper.MultiPaper.writeRegionFileNBT(this.folder.toFile(), pos, null);
++            }
++            return;
++        }
++        // MultiPaper end - region files are stored on the master server
+         if (writeData.result() == ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.WriteData.WriteResult.DELETE) {
+             final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
+             if (regionFile != null) {
+@@ -194,6 +_,14 @@
+     public final ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData moonrise$readData(
+         final int chunkX, final int chunkZ
+     ) throws IOException {
++        // MultiPaper start - region files are stored on the master server
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            final CompoundTag multiPaperData = puregero.multipaper.MultiPaper.readRegionFileNBT(this.folder.toFile(), new ChunkPos(chunkX, chunkZ));
++            return new ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData(
++                multiPaperData == null ? ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData.ReadResult.NO_DATA : ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO.RegionDataController.ReadData.ReadResult.SYNC_READ, null, multiPaperData, 0
++            );
++        }
++        // MultiPaper end - region files are stored on the master server
+         final RegionFile regionFile = this.moonrise$getRegionFileIfExists(chunkX, chunkZ);
+ 
+         final DataInputStream input = regionFile == null ? null : regionFile.getChunkDataInputStream(new ChunkPos(chunkX, chunkZ));
+@@ -345,6 +_,7 @@
+     // Paper end
+ 
+     public @Nullable CompoundTag read(ChunkPos chunkPos) throws IOException {
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) return puregero.multipaper.MultiPaper.readRegionFileNBT(this.folder.toFile(), chunkPos); // MultiPaper
+         // CraftBukkit start - SPIGOT-5680: There's no good reason to preemptively create files on read, save that for writing
+         RegionFile regionFile = this.getRegionFile(chunkPos, true);
+         if (regionFile == null) {
+@@ -399,6 +_,12 @@
+     }
+ 
+     public void write(ChunkPos chunkPos, @Nullable CompoundTag chunkData) throws IOException { // Paper - rewrite chunk system - public
++        // MultiPaper start
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            puregero.multipaper.MultiPaper.writeRegionFileNBT(this.folder.toFile(), chunkPos, chunkData);
++            return;
++        }
++        // MultiPaper end
+         if (!SharedConstants.DEBUG_DONT_SAVE_WORLD) {
+             RegionFile regionFile = this.getRegionFile(chunkPos, chunkData == null); // CraftBukkit // Paper - rewrite chunk system
+             // Paper start - rewrite chunk system

@@ -1,0 +1,19 @@
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -626,7 +_,16 @@
+         this.disconnect(new DisconnectionDetails(reason));
+     }
+ 
++    public java.util.@Nullable UUID multiPaperRegisteredUuid; // MultiPaper - player registered with the master for this connection
++
+     public void disconnect(DisconnectionDetails disconnectionDetails) {
++        // MultiPaper start - tell the master the player has left this server
++        final java.util.UUID multiPaperUuid = this.multiPaperRegisteredUuid;
++        if (multiPaperUuid != null) {
++            this.multiPaperRegisteredUuid = null;
++            puregero.multipaper.MultiPaper.sendPlayerDisconnect(multiPaperUuid);
++        }
++        // MultiPaper end
+         this.preparing = false; // Spigot
+         this.clearPacketQueue(); // Paper - Optimize network
+         if (this.channel == null) {

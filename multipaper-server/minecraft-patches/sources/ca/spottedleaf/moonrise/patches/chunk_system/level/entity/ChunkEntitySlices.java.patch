@@ -1,0 +1,36 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
+@@ -51,7 +_,7 @@
+     private final EntityCollectionBySection hardCollidingEntities;
+     private final Reference2ObjectOpenHashMap<Class<? extends Entity>, EntityCollectionBySection> entitiesByClass;
+     private final Reference2ObjectOpenHashMap<EntityType<?>, EntityCollectionBySection> entitiesByType;
+-    private final EntityList entities = new EntityList();
++    public final EntityList entities = new EntityList(); // MultiPaper - make public
+ 
+     public FullChunkStatus status;
+     public final ChunkData chunkData;
+@@ -193,6 +_,24 @@
+                     }
+                 }
+             }
++            // MultiPaper start - clear external player vehicles
++            if (puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(entity) != null) {
++                final java.util.Queue<Entity> toRemove = new java.util.ArrayDeque<>();
++                Entity toRemoveEntity = entity.getRootVehicle();
++                do {
++                    toRemove.addAll(toRemoveEntity.getPassengers());
++                    toRemoveEntity.forceEjectPassengers();
++                    if (!(toRemoveEntity instanceof net.minecraft.server.level.ServerPlayer)) {
++                        toRemoveEntity.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
++                    }
++                } while ((toRemoveEntity = toRemove.poll()) != null);
++            }
++            // MultiPaper end
++            // MultiPaper start - remove external players anyway so that this chunk can be unloaded
++            if (entity instanceof puregero.multipaper.ExternalPlayer) {
++                this.removeEntity(entity, ((ChunkSystemEntity) entity).moonrise$getSectionY());
++            }
++            // MultiPaper end
+         }
+ 
+         return this.entities.size() != 0;

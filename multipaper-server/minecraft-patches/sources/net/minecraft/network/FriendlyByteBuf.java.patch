@@ -1,0 +1,21 @@
+--- a/net/minecraft/network/FriendlyByteBuf.java
++++ b/net/minecraft/network/FriendlyByteBuf.java
+@@ -568,7 +_,18 @@
+         }
+     }
+ 
++    public long maxNbtSize = 2097152L; // MultiPaper
++
+     public @Nullable CompoundTag readNbt() {
++        // MultiPaper start - configurable max nbt size
++        if (this.maxNbtSize != 2097152L) {
++            Tag nbt = readNbt(this, NbtAccounter.create(this.maxNbtSize));
++            if (nbt != null && !(nbt instanceof CompoundTag)) {
++                throw new DecoderException("Not a compound tag: " + nbt);
++            }
++            return (CompoundTag) nbt;
++        }
++        // MultiPaper end - configurable max nbt size
+         return readNbt(this);
+     }
+ 

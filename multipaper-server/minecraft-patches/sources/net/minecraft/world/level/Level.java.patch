@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/Level.java
++++ b/net/minecraft/world/level/Level.java
+@@ -1195,7 +_,7 @@
+                 this.setBlocksDirty(pos, blockState, blockState1);
+             }
+ 
+-            if ((flags & Block.UPDATE_CLIENTS) != 0 && (!this.isClientSide() || (flags & Block.UPDATE_INVISIBLE) == 0) && (this.isClientSide() || chunkAt == null || (chunkAt.getFullStatus() != null && chunkAt.getFullStatus().isOrAfter(FullChunkStatus.FULL)))) { // allow chunk to be null here as chunk.isReady() is false when we send our notification during block placement // Paper - rewrite chunk system - change from ticking to full
++            if (((flags & Block.UPDATE_CLIENTS) != 0 || true) && (!this.isClientSide() || (flags & Block.UPDATE_INVISIBLE) == 0) && (this.isClientSide() || chunkAt == null || (chunkAt.getFullStatus() != null && chunkAt.getFullStatus().isOrAfter(FullChunkStatus.FULL)))) { // allow chunk to be null here as chunk.isReady() is false when we send our notification during block placement // Paper - rewrite chunk system - change from ticking to full // MultiPaper - send all block updates so other servers stay in sync (fixes hoppers and pistons)
+                 this.sendBlockUpdated(pos, blockState, state, flags);
+             }
+ 
+@@ -1455,6 +_,7 @@
+             if (tickingBlockEntity.isRemoved()) {
+                 toRemove.add(tickingBlockEntity); // Paper - Fix MC-117075; use removeAll
+             } else if (runsNormally && this.shouldTickBlocksAt(tickingBlockEntity.getPos())) {
++                if (!puregero.multipaper.MultiPaperChunkHandler.shouldTick(this, tickingBlockEntity.getPos())) continue; // MultiPaper - only tick block entities in chunks we own
+                 tickingBlockEntity.tick();
+                 // Paper start - rewrite chunk system
+                 if ((++tickedEntities & 7) == 0) {

@@ -1,0 +1,13 @@
+--- a/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java
++++ b/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java
+@@ -131,6 +_,10 @@
+     public void onChunkNotEntityTicking(final LevelChunk chunk, final ChunkHolder holder) {
+         ((ChunkSystemServerLevel)((ServerLevel)chunk.getLevel())).moonrise$getEntityTickingChunks().remove(chunk);
+         ((ChunkTickServerLevel)(ServerLevel)chunk.getLevel()).moonrise$removeChunkForPlayerTicking(chunk); // Moonrise - chunk tick iteration
++        // MultiPaper start - release our lock on the chunk once it's no longer entity ticking
++        final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = ((ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkSystemChunkHolder)holder).moonrise$getRealChunkHolder();
++        if (newChunkHolder.hasExternalLockRequest) puregero.multipaper.MultiPaper.unlockChunk(newChunkHolder, newChunkHolder.getCurrentChunk(), newChunkHolder.getEntityChunk());
++        // MultiPaper end
+     }
+ 
+     @Override

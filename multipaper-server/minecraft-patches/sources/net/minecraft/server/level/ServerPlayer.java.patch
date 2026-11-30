@@ -1,0 +1,181 @@
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -259,7 +_,7 @@
+     private @Nullable Vec3 enteredLavaOnVehiclePosition;
+     private SectionPos lastSectionPos = SectionPos.of(0, 0, 0);
+     private ChunkTrackingView chunkTrackingView = ChunkTrackingView.EMPTY;
+-    private ServerPlayer.@Nullable RespawnConfig respawnConfig;
++    public ServerPlayer.@Nullable RespawnConfig respawnConfig; // MultiPaper - make public
+     private final TextFilter textFilter;
+     private boolean textFilteringEnabled;
+     private boolean allowsListing;
+@@ -401,8 +_,13 @@
+     };
+     private Set<DebugSubscription<?>> requestedDebugSubscriptions = Set.of();
+     private int containerCounter;
++    public puregero.multipaper.@Nullable ExternalServer openContainer; // MultiPaper
++    public boolean hasRegisteredOnMaster = false; // MultiPaper
++    public boolean didMultiPaperJoin = false; // MultiPaper
++    public boolean destroyAndAckHandledByExternalServer = false; // MultiPaper
++    public static final java.util.Map<java.util.UUID, Integer> persistentEntityIds = new java.util.concurrent.ConcurrentHashMap<>(); // MultiPaper - persistent entity ids for players across servers
+     public boolean wonGame;
+-    private int containerUpdateDelay; // Paper - Configurable container update tick rate
++    public int containerUpdateDelay; // Paper // MultiPaper - make public - Configurable container update tick rate
+     public long loginTime; // Paper - Replace OfflinePlayer#getLastPlayed
+     public int patrolSpawnDelay; // Paper - Pillager patrol spawn settings and per player options
+     // Paper start - cancellable death event
+@@ -469,6 +_,17 @@
+ 
+     public ServerPlayer(MinecraftServer server, ServerLevel level, GameProfile gameProfile, ClientInformation clientInformation) {
+         super(level, gameProfile);
++        // MultiPaper start - persistent entity ids for players across servers
++        if (puregero.multipaper.config.MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) {
++            if (!(this instanceof puregero.multipaper.ExternalPlayer)) {
++                Integer value = persistentEntityIds.get(gameProfile.id());
++                if (value != null) {
++                    this.setId(value);
++                }
++            }
++            persistentEntityIds.put(gameProfile.id(), this.getId());
++        }
++        // MultiPaper end - persistent entity ids for players across servers
+         this.server = server;
+         this.textFilter = server.createTextFilterForPlayer(this);
+         this.gameMode = server.createGameModeForPlayer(this);
+@@ -484,6 +_,7 @@
+         this.bukkitPickUpLoot = true;
+         this.maxHealthCache = this.getMaxHealth();
+         // CraftBukkit end
++        this.getEnderChestInventory().addListener(new puregero.multipaper.MultiPaperEnderChestHandler(this)); // MultiPaper
+     }
+ 
+     @Override
+@@ -575,7 +_,10 @@
+             // CraftBukkit end
+             ValueOutput valueOutput = output.child("RootVehicle");
+             valueOutput.store("Attach", UUIDUtil.CODEC, vehicle.getUUID());
++            rootVehicle.isSavingVehicle = true; // MultiPaper
++            try { // MultiPaper
+             rootVehicle.save(valueOutput.child("Entity"));
++            } finally { rootVehicle.isSavingVehicle = false; } // MultiPaper
+         }
+     }
+ 
+@@ -1601,6 +_,26 @@
+                     this.stopUsingItem();
+                 }
+                 // Paper end - Reset shield blocking on dimension change
++                // MultiPaper start
++                final ServerLevel sourceLevel = serverLevel;
++                final ServerLevel destination = level;
++                java.util.List<puregero.multipaper.ExternalServerConnection> serversToCreatePlayerOn = new java.util.ArrayList<>();
++                puregero.multipaper.MultiPaper.forEachExternalServer(externalServer -> {
++                    if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
++                        boolean subscribedToSource = externalServer.getConnection().subscribedWorlds.contains(sourceLevel.getWorld().getName());
++                        boolean subscribedToDestination = externalServer.getConnection().subscribedWorlds.contains(destination.getWorld().getName());
++
++                        if (subscribedToSource && subscribedToDestination) {
++                            externalServer.getConnection().send(new puregero.multipaper.externalserverprotocol.PlayerChangeDimensionPacket(this, false));
++                        } else if (subscribedToDestination) {
++                            serversToCreatePlayerOn.add(externalServer.getConnection());
++                        } else if (subscribedToSource) {
++                            externalServer.getConnection().send(new puregero.multipaper.externalserverprotocol.PlayerRemovePacket(this));
++                        }
++                    }
++                });
++                puregero.multipaper.externalserverprotocol.PlayerCreatePacket.sendPlayer(this, serversToCreatePlayerOn.toArray(puregero.multipaper.ExternalServerConnection[]::new));
++                // MultiPaper end
+                 return this;
+             }
+         }
+@@ -1647,7 +_,7 @@
+     @Override
+     public void take(Entity entity, int quantity) {
+         super.take(entity, quantity);
+-        this.containerMenu.broadcastChanges();
++        if (!puregero.multipaper.MultiPaperEntitiesHandler.takingItem) this.containerMenu.broadcastChanges(); // MultiPaper
+     }
+ 
+     // CraftBukkit start - moved bed result checks from below into separate method
+@@ -2160,6 +_,20 @@
+         return this.disconnected;
+     }
+ 
++    // MultiPaper start - sync xp
++    public float lastExperienceProgress = 0;
++    public int lastTotalExperience = 0;
++    public int lastExperienceLevel = 0;
++    public void syncExperience() {
++        if (this.experienceProgress != this.lastExperienceProgress || this.totalExperience != this.lastTotalExperience || this.experienceLevel != this.lastExperienceLevel) {
++            this.lastExperienceProgress = this.experienceProgress;
++            this.lastTotalExperience = this.totalExperience;
++            this.lastExperienceLevel = this.experienceLevel;
++            puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this, new puregero.multipaper.externalserverprotocol.PlayerExperienceUpdatePacket(this, this.experienceProgress, this.totalExperience, this.experienceLevel));
++        }
++    }
++    // MultiPaper end
++
+     public void resetSentInfo() {
+         this.lastSentHealth = -1.0E8F;
+         this.lastSentExp = -1; // CraftBukkit - Added to reset
+@@ -2342,12 +_,12 @@
+ 
+     @Override
+     public void crit(Entity target) {
+-        this.level().getChunkSource().sendToTrackingPlayersAndSelf(this, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT));
++        this.level().getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.CRITICAL_HIT)); // MultiPaper - send as the entity being critted
+     }
+ 
+     @Override
+     public void magicCrit(Entity target) {
+-        this.level().getChunkSource().sendToTrackingPlayersAndSelf(this, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.MAGIC_CRITICAL_HIT));
++        this.level().getChunkSource().sendToTrackingPlayersAndSelf(target, new ClientboundAnimatePacket(target, ClientboundAnimatePacket.MAGIC_CRITICAL_HIT)); // MultiPaper - send as the entity being critted
+     }
+ 
+     @Override
+@@ -2390,6 +_,8 @@
+                 }
+             }
+ 
++            puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this, new puregero.multipaper.externalserverprotocol.PlayerChangeGamemodePacket(this)); // MultiPaper
++
+             this.onUpdateAbilities();
+             this.updateEffectVisibility();
+             return event; // Paper - Expand PlayerGameModeChangeEvent
+@@ -2683,6 +_,8 @@
+ 
+             this.connection.send(new ClientboundSetCameraPacket(this.camera));
+             this.connection.resetPosition();
++
++            if (!puregero.multipaper.externalserverprotocol.PlayerSetCameraPacket.handlingSetCamera) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this, new puregero.multipaper.externalserverprotocol.PlayerSetCameraPacket(this, entityToSpectate)); // MultiPaper
+         }
+     }
+ 
+@@ -2793,6 +_,7 @@
+         }
+ 
+         this.respawnConfig = respawnConfig;
++        puregero.multipaper.externalserverprotocol.PlayerSetRespawnPosition.broadcastRespawnPosition(this); // MultiPaper
+         return true;
+         // Paper end - Add PlayerSetSpawnEvent
+     }
+@@ -3255,6 +_,19 @@
+             this.giveExperiencePoints(this.newExp);
+         }
+         this.keepLevel = false;
++        // MultiPaper start - Syncing experience after reset
++        if (puregero.multipaper.MultiPaper.isRealPlayer(this)) {
++            // Force resync of local player experience onto other servers if it's non-zero
++            this.lastExperienceProgress = 0;
++            this.lastExperienceLevel = 0;
++            this.lastTotalExperience = 0;
++        } else {
++            // Don't sync experience for external players
++            this.lastExperienceProgress = this.experienceProgress;
++            this.lastExperienceLevel = this.experienceLevel;
++            this.lastTotalExperience = this.totalExperience;
++        }
++        // MultiPaper end - Syncing experience after reset
+         this.setDeltaMovement(0, 0, 0); // CraftBukkit - SPIGOT-6948: Reset velocity on death
+         this.skipDropExperience = false; // CraftBukkit - SPIGOT-7462: Reset experience drop skip, so that further deaths drop xp
+     }

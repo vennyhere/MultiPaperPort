@@ -1,0 +1,10 @@
+--- a/net/minecraft/server/dedicated/DedicatedServer.java
++++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -465,6 +_,7 @@
+     @Override
+     public void setUsingWhitelist(boolean usingWhitelist) {
+         new com.destroystokyo.paper.event.server.WhitelistToggleEvent(usingWhitelist).callEvent(); // Paper - WhitelistToggleEvent
++        if (!puregero.multipaper.externalserverprotocol.WhitelistTogglePacket.updatingWhitelistToggle) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.WhitelistTogglePacket(usingWhitelist)); // MultiPaper
+         this.settings.update(dedicatedServerProperties -> dedicatedServerProperties.whiteList.update(this.registryAccess(), usingWhitelist));
+     }
+ 

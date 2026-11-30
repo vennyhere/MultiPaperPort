@@ -1,0 +1,291 @@
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -264,7 +_,7 @@
+     public ServerPlayer player;
+     public final PlayerChunkSender chunkSender;
+     private int tickCount;
+-    private int ackBlockChangesUpTo = -1;
++    public int ackBlockChangesUpTo = -1; // MultiPaper - make public
+     private final TickThrottler chatSpamThrottler = new TickThrottler(20, 200);
+     private final TickThrottler tabSpamThrottler = new TickThrottler(io.papermc.paper.configuration.GlobalConfiguration.get().spamLimiter.tabSpamIncrement, io.papermc.paper.configuration.GlobalConfiguration.get().spamLimiter.tabSpamLimit); // Paper - configurable tab spam limits
+     private final TickThrottler dropSpamThrottler = new TickThrottler(20, 1480);
+@@ -312,7 +_,7 @@
+     private SignedMessageChain.Decoder signedMessageDecoder;
+     private final LastSeenMessagesValidator lastSeenMessages = new LastSeenMessagesValidator(20);
+     private int nextChatIndex;
+-    private final MessageSignatureCache messageSignatureCache = MessageSignatureCache.createDefault();
++    public final MessageSignatureCache messageSignatureCache = MessageSignatureCache.createDefault(); // MultiPaper - make public
+     private final FutureChain chatMessageChain;
+     private boolean waitingForSwitchToConfig;
+     private boolean waitingForRespawn;
+@@ -370,11 +_,8 @@
+ 
+         if (this.server.isPaused() || !this.tickPlayer()) {
+             this.keepConnectionAlive();
+-            this.chatSpamThrottler.tick();
+-            this.dropSpamThrottler.tick();
+-            this.tabSpamThrottler.tick(); // Paper - configurable tab spam limits
+-            this.recipeSpamPackets.tick(); // Paper - auto recipe limit
+-            if (this.player.getLastActionTime() > 0L
++            this.reduceSpamCounters(); // MultiPaper - moved to reduceSpamCounters()
++            if (puregero.multipaper.MultiPaper.isRealPlayer(this.player) && this.player.getLastActionTime() > 0L // MultiPaper - Only kick local afk players
+                 && this.server.playerIdleTimeout() > 0
+                 && Util.getMillis() - this.player.getLastActionTime() > TimeUnit.MINUTES.toMillis(this.server.playerIdleTimeout())
+                 && !this.player.wonGame) {
+@@ -389,6 +_,15 @@
+         }
+     }
+ 
++    // MultiPaper start - external players' spam counters are reduced by MultiPaper
++    public void reduceSpamCounters() {
++        this.chatSpamThrottler.tick();
++        this.dropSpamThrottler.tick();
++        this.tabSpamThrottler.tick(); // Paper - configurable tab spam limits
++        this.recipeSpamPackets.tick(); // Paper - auto recipe limit
++    }
++    // MultiPaper end
++
+     private boolean tickPlayer() {
+         this.resetPosition();
+         this.player.xo = this.player.getX();
+@@ -782,6 +_,7 @@
+     @Override
+     public void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        puregero.multipaper.MultiPaperInventoryHandler.handleAcceptTeleport(this.player, packet); // MultiPaper
+         if (packet.getId() == this.awaitingTeleport) {
+             if (this.awaitingPositionFromClient == null) {
+                 ServerGamePacketListenerImpl.LOGGER.warn("Disconnected on accept teleport packet. Was not expecting position data from client at this time"); // Purpur - Add more logger output for invalid movement kicks
+@@ -830,6 +_,7 @@
+     @Override
+     public void handleRecipeBookChangeSettingsPacket(ServerboundRecipeBookChangeSettingsPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet); // MultiPaper
+         CraftEventFactory.callRecipeBookSettingsEvent(this.player, packet.getBookType(), packet.isOpen(), packet.isFiltering()); // CraftBukkit
+         this.player.getRecipeBook().setBookSetting(packet.getBookType(), packet.isOpen(), packet.isFiltering());
+     }
+@@ -1127,6 +_,7 @@
+     @Override
+     public void handleRenameItem(ServerboundRenameItemPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         if (this.player.containerMenu instanceof AnvilMenu anvilMenu) {
+             if (!anvilMenu.stillValid(this.player)) {
+                 LOGGER.debug("Player {} interacted with invalid menu {}", this.player, anvilMenu);
+@@ -1140,6 +_,7 @@
+     @Override
+     public void handleSetBeaconPacket(ServerboundSetBeaconPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         if (this.player.containerMenu instanceof BeaconMenu beaconMenu) {
+             if (!this.player.containerMenu.stillValid(this.player)) {
+                 LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
+@@ -1296,6 +_,7 @@
+     @Override
+     public void handleSelectTrade(ServerboundSelectTradePacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         int item = packet.getItem();
+         if (this.player.containerMenu instanceof MerchantMenu merchantMenu) {
+             // CraftBukkit start
+@@ -2083,6 +_,7 @@
+                     this.player.gameMode.captureSentBlockEntities = true;
+                     // Paper end - Send block entities after destroy prediction
+                     this.player.gameMode.handleBlockBreakAction(pos, action, packet.getDirection(), this.player.level().getMaxY(), packet.getSequence());
++                    if (this.player.destroyAndAckHandledByExternalServer) this.player.destroyAndAckHandledByExternalServer = false; else // MultiPaper
+                     this.ackBlockChangesUpTo(packet.getSequence());
+                     // Paper start - Send block entities after destroy prediction
+                     this.player.gameMode.captureSentBlockEntities = false;
+@@ -2145,6 +_,7 @@
+ 
+     @Override
+     public void handleUseItemOn(ServerboundUseItemOnPacket packet) {
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleInteractEvent(this.player, packet)) return; // MultiPaper - send to external server if necessary
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.isImmobile()) return; // CraftBukkit
+         if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
+@@ -2204,6 +_,10 @@
+ 
+                         this.send(new ClientboundBlockUpdatePacket(serverLevel, blockPos));
+                         this.send(new ClientboundBlockUpdatePacket(serverLevel, blockPos.relative(direction)));
++                        // MultiPaper start - broadcast block change to other servers as they may be out of sync
++                        serverLevel.getChunkSource().blockChanged(blockPos);
++                        serverLevel.getChunkSource().blockChanged(blockPos.relative(direction));
++                        // MultiPaper end
+                         if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
+                         // Paper - Remove unused warning
+                     }
+@@ -2217,6 +_,7 @@
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.isImmobile()) return; // CraftBukkit
+         if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleUseItemEvent(this.player, packet)) return; // MultiPaper
+         if (this.hasClientLoaded()) {
+             this.ackBlockChangesUpTo(packet.getSequence());
+             ServerLevel serverLevel = this.player.level();
+@@ -2344,7 +_,7 @@
+         this.player.disconnect();
+         // Paper start - Adventure
+         quitMessage = quitMessage == null ? this.server.getPlayerList().remove(this.player) : this.server.getPlayerList().remove(this.player, quitMessage); // Paper - pass in quitMessage to fix kick message not being used
+-        if ((quitMessage != null) && !quitMessage.equals(net.kyori.adventure.text.Component.empty())) {
++        if ((quitMessage != null) && !quitMessage.equals(net.kyori.adventure.text.Component.empty()) && puregero.multipaper.MultiPaper.isRealPlayer(this.player)) { // MultiPaper - Only run for real players
+             this.server.getPlayerList().broadcastSystemMessage(PaperAdventure.asVanilla(quitMessage), false);
+             // Paper end - Adventure
+         }
+@@ -2358,6 +_,7 @@
+             throw new IllegalArgumentException("Expected packet sequence nr >= 0");
+         } else {
+             this.ackBlockChangesUpTo = Math.max(sequence, this.ackBlockChangesUpTo);
++            puregero.multipaper.MultiPaperAckBlockChangesHandler.onAckNeeded(this.player); // MultiPaper
+         }
+     }
+ 
+@@ -2368,7 +_,7 @@
+         if (packet.getSlot() >= 0 && packet.getSlot() < Inventory.getSelectionSize()) {
+             if (packet.getSlot() == this.player.getInventory().getSelectedSlot()) { return; } // Paper - don't fire itemheldevent when there wasn't a slot change
+             PlayerItemHeldEvent event = new PlayerItemHeldEvent(this.getCraftPlayer(), this.player.getInventory().getSelectedSlot(), packet.getSlot());
+-            this.cserver.getPluginManager().callEvent(event);
++            if (puregero.multipaper.MultiPaper.isRealPlayer(this.player)) this.cserver.getPluginManager().callEvent(event); // MultiPaper - only fire PlayerItemHeldEvent for local players
+             if (event.isCancelled()) {
+                 this.send(new ClientboundSetHeldSlotPacket(this.player.getInventory().getSelectedSlot()));
+                 this.player.resetLastActionTime();
+@@ -2382,6 +_,8 @@
+             this.player.getInventory().setSelectedSlot(packet.getSlot());
+             this.player.resetLastActionTime();
+             if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
++            if (puregero.multipaper.MultiPaper.isRealPlayer(this.player)) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.player, new puregero.multipaper.externalserverprotocol.PlayerActionPacket(this.player, packet)); // MultiPaper
++            else this.player.detectEquipmentUpdates(); // MultiPaper
+         } else {
+             LOGGER.warn("{} tried to set an invalid carried item", this.player.getPlainTextName());
+             this.disconnect(Component.literal("Invalid hotbar selection (Hacking?)"), org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // CraftBukkit // Paper - kick event cause
+@@ -2699,6 +_,7 @@
+ 
+     @Override
+     public void handleChatAck(ServerboundChatAckPacket packet) {
++        if (puregero.multipaper.MultiPaper.isRealPlayer(this.player)) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.player, new puregero.multipaper.externalserverprotocol.PlayerActionPacket(this.player, packet)); // MultiPaper
+         synchronized (this.lastSeenMessages) {
+             try {
+                 this.lastSeenMessages.applyOffset(packet.offset());
+@@ -2811,6 +_,28 @@
+         }
+     }
+ 
++    // MultiPaper start - split out so external servers can mirror pending messages
++    public void addPendingMessage(PlayerChatMessage chatMessage, boolean dontBroadcast) {
++        MessageSignature messageSignature = chatMessage.signature();
++        if (messageSignature != null) {
++            synchronized (this.messageSignatureCache) {
++            this.messageSignatureCache.push(chatMessage.signedBody(), chatMessage.signature());
++            }
++            int i;
++            synchronized (this.lastSeenMessages) {
++                this.lastSeenMessages.addPending(messageSignature);
++                i = this.lastSeenMessages.trackedMessagesCount();
++            }
++
++            if (i > 4096) {
++                this.disconnectAsync(Component.translatable("multiplayer.disconnect.too_many_pending_chats"), org.bukkit.event.player.PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS); // Paper - kick event cause & add proper async disconnect
++            }
++
++            if (!dontBroadcast) puregero.multipaper.externalserverprotocol.AddPendingMessagePacket.broadcastAddMessage(chatMessage, this.player.getUUID());
++        }
++    }
++    // MultiPaper end
++
+     public void sendPlayerChatMessage(PlayerChatMessage chatMessage, ChatType.Bound boundChatType) {
+         // CraftBukkit start - SPIGOT-7262: if hidden we have to send as disguised message. Query whether we should send at all (but changing this may not be expected).
+         if (!this.getCraftPlayer().canSeePlayer(chatMessage.link().sender())) {
+@@ -2832,19 +_,7 @@
+                 boundChatType
+             )
+         );
+-        MessageSignature messageSignature = chatMessage.signature();
+-        if (messageSignature != null) {
+-            this.messageSignatureCache.push(chatMessage.signedBody(), chatMessage.signature());
+-            int i;
+-            synchronized (this.lastSeenMessages) {
+-                this.lastSeenMessages.addPending(messageSignature);
+-                i = this.lastSeenMessages.trackedMessagesCount();
+-            }
+-
+-            if (i > 4096) {
+-                this.disconnectAsync(Component.translatable("multiplayer.disconnect.too_many_pending_chats"), org.bukkit.event.player.PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS); // Paper - kick event cause & add proper async disconnect
+-            }
+-        }
++        this.addPendingMessage(chatMessage, false); // MultiPaper - moved to addPendingMessage
+         }
+         // Paper end - Ensure that client receives chat packets in the same order that we add into the message signature cache
+     }
+@@ -2896,6 +_,8 @@
+             this.player.resetLastActionTime();
+             this.player.setShiftKeyDown(packet.isUsingSecondaryAction());
+             if (target != null) {
++                if (puregero.multipaper.MultiPaperEntityInteractHandler.handleEntityInteract(this.player, target, packet)) return; // MultiPaper
++
+                 if (!serverLevel.getWorldBorder().isWithinBounds(target.blockPosition())) {
+                     return;
+                 }
+@@ -3075,6 +_,7 @@
+     public void handleContainerClose(ServerboundContainerClosePacket packet, org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
+         // Paper end - Inventory close reason
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+ 
+         if (this.player.isImmobile()) return; // CraftBukkit
+         CraftEventFactory.handleInventoryCloseEvent(this.player, reason); // CraftBukkit // Paper
+@@ -3084,6 +_,7 @@
+     @Override
+     public void handleContainerClick(ServerboundContainerClickPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         if (this.player.isImmobile()) return; // CraftBukkit
+         this.player.resetLastActionTime();
+         if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.stillValid(this.player)) { // CraftBukkit
+@@ -3426,6 +_,7 @@
+         }
+         // Paper end - auto recipe limit
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         this.player.resetLastActionTime();
+         if (!this.player.isSpectator() && this.player.containerMenu.containerId == packet.containerId()) {
+             if (!this.player.containerMenu.stillValid(this.player)) {
+@@ -3492,6 +_,7 @@
+     @Override
+     public void handleContainerButtonClick(ServerboundContainerButtonClickPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (puregero.multipaper.MultiPaperInventoryHandler.handleContainerEvent(this.player, packet)) return; // MultiPaper
+         if (this.player.isImmobile()) return; // CraftBukkit
+         this.player.resetLastActionTime();
+         if (this.player.containerMenu.containerId == packet.containerId() && !this.player.isSpectator()) {
+@@ -3574,6 +_,7 @@
+ 
+     @Override
+     public void handleSignUpdate(ServerboundSignUpdatePacket packet) {
++        if (puregero.multipaper.MultiPaperSignHandler.handleSignUpdate(this.player, packet)) return; // MultiPaper
+         // Paper start - Limit client sign length
+         String[] lines = packet.getLines();
+         for (int i = 0; i < lines.length; ++i) {
+@@ -3617,6 +_,7 @@
+     @Override
+     public void handlePlayerAbilities(ServerboundPlayerAbilitiesPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        puregero.multipaper.MultiPaperPlayerHandler.handlePlayerAbilities(this.player, packet); // MultiPaper
+         // CraftBukkit start
+         if (this.player.getAbilities().mayfly && this.player.getAbilities().flying != packet.isFlying()) {
+             PlayerToggleFlightEvent event = new PlayerToggleFlightEvent(this.player.getBukkitEntity(), packet.isFlying());
+@@ -3641,6 +_,7 @@
+         }
+         // Paper end - do not accept invalid information
+         boolean isModelPartShown = this.player.isModelPartShown(PlayerModelPart.HAT);
++        puregero.multipaper.MultiPaperPlayerHandler.handleClientInformation(this.player, packet); // MultiPaper
+         this.player.updateOptions(packet.information());
+         this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper
+         if (this.player.isModelPartShown(PlayerModelPart.HAT) != isModelPartShown) {
+@@ -3751,6 +_,7 @@
+                         .broadcastAll(
+                             new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.INITIALIZE_CHAT), List.of(this.player)), this.player // Paper - Use single player info update packet on join
+                         );
++                    puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.SetPlayerChatStatePacket(this.player.getUUID(), chatSession)); // MultiPaper
+                     });
+                 }
+             );

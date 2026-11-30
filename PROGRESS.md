@@ -1,20 +1,37 @@
 # Progress
 
-Overall completion: 3%
-Build status: Master PASS / Server not built yet
-Feature parity: 0% verified (0/159 upstream patches ported)
+Overall completion: 12%
+Build status: Master PASS / Server FAIL (hook porting in progress, owned classes not yet adapted)
+Feature parity: 0% verified (0/159 upstream patches verified by test; ~40% of hook files hand-ported, uncompiled)
 Tests passed: 0/0
 
-## Done
-- 2026-11-30: Inspected upstream (150 server patches, 9 API patches, Master, protocol; ~25k patch lines).
-- Backup branch `upstream-1.20.1-backup`; legacy patches moved to `legacy/patches-1.20.1/`.
-- New build: paperweight-patcher 2.0.0-beta.19 fork of Purpur ver/1.21.11, Gradle 9.2.0, Java 21.
-- Master + protocol compile on Java 21 (Netty 4.2.7, SnakeYAML 2.5).
-- Extracted all 129 MultiPaper-owned source files (final 1.20.1 state) into `work/mp-own/`.
+## Done (2026-11-30)
+- Upstream analysed: 150 server patches, 9 API patches, Master, protocol (~25k patch lines).
+- Backup branch `upstream-1.20.1-backup`; working branch `ver/1.21.11`; legacy patches in `legacy/patches-1.20.1/`.
+- Build: paperweight-patcher 2.0.0-beta.19 fork of Purpur ver/1.21.11 (f57bd865), Gradle 9.2.0, Java 21.
+- Master + protocol compile (Netty 4.2.7, SnakeYAML 2.5). Jar: MultiPaper-Master/build/libs/multipaper-master-2.12.3-all.jar
+- MultiPaper-owned classes (129 files) staged in `multipaper-server/src/main/java/puregero` and `multipaper-api/src/main/java/puregero` (still 1.20.1 APIs).
+- Hooks hand-ported (see work/files-done.txt, persisted as patches in multipaper-server/minecraft-patches + paper-patches):
+  chunk system on Moonrise (master-backed RegionFileStorage, event-based IO in MoonriseRegionFileIO, NewChunkHolder
+  ownership fields, unloadChunkNowNoSave, transient entities on master, main-thread managedBlock while waiting on master),
+  ChunkHolder block sync, ServerChunkCache ownership/locking, LevelTicks tick freezing (ScheduledTick record->class),
+  chunk load/unload callbacks, SerializableChunkData (entitiesToLoad/blockEntitiesToLoad, shouldSave, writeForMultiPaper),
+  ChunkMap tracker sync, ServerEntity, ServerLevel, ServerPlayer, Entity, ServerGamePacketListenerImpl, PlayerList,
+  login registration with master (now in PrepareSpawnTask + Connection), MinecraftServer tick/stop hooks, configs,
+  commands, branding, WorldBorder, BlockEntity, pistons partially.
+
+## IMPORTANT workflow notes (read before touching anything)
+- NEVER run `applyAllPatches`/`applyAllServerPatches` with uncommitted edits in the generated repos
+  (`multipaper-server/src/minecraft/java`, `paper-server`, `purpur-server`): it discards them.
+- After editing generated repos: squash into the "multipaper ... File Patches" commit
+  (`git reset --soft <file-tag-commit> && git commit --amend --no-edit`, or `./gradlew fixupMinecraftSourcePatches`),
+  then `./gradlew rebuildAllServerFilePatches` and commit the main repo.
+- Edit scripts used for each step are in `work/edits_*.py` (helper `tools/sub.py`, R(path, old, new)).
+- `python tools/hunks_for.py <path-substring>` prints every legacy hunk for a target file.
 
 ## Next steps (resume here)
-1. `./gradlew applyAllServerPatches` must have produced `multipaper-server/src/minecraft`, `paper-server`, `purpur-server`.
-2. Verify the unmodified base compiles (`./gradlew :multipaper-server:compileJava`).
-3. Run `python tools/port_apply.py` to fuzz-apply legacy hunks; resolve rejects in `work/rejects/`.
-4. Copy `work/mp-own/server/src/main/java/puregero` into `multipaper-server/src/main/java` and fix to 1.21.11 APIs.
-5. Compile, fix, commit in generated repos, `rebuildAllServerPatches`.
+1. Port hooks for the files listed in `work/remaining-targets.txt` (use hunks_for.py per file; append to work/files-done.txt).
+2. Adapt owned classes (`multipaper-server/src/main/java/puregero`) to 1.21.11 + items in `work/owned-todo.md`.
+3. `./gradlew :multipaper-server:compileJava`, fix errors; then API patches (legacy api/*.patch -> multipaper-api/paper-patches).
+4. `./gradlew createMojmapPaperclipJar`, copy jars to dist/, set up D:\Serversd\Servers, run tests.
+5. Write a coverage checker: every '+' line with 'MultiPaper' in legacy hunks must map to code in the new tree.

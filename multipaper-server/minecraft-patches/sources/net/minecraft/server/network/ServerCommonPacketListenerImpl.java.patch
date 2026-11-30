@@ -1,0 +1,28 @@
+--- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
+@@ -426,7 +_,11 @@
+ 
+             );
+ 
+-            if (this.cserver.getServer().isRunning()) {
++            // MultiPaper start - don't run kick event for external disconnects
++            final Component kickReason = disconnectionDetails.reason();
++            boolean shouldKick = kickReason != puregero.multipaper.externalserverprotocol.PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT && !(kickReason == puregero.multipaper.externalserverprotocol.PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && player instanceof puregero.multipaper.ExternalPlayer);
++            if (this.cserver.getServer().isRunning() && shouldKick) {
++            // MultiPaper end - don't run kick event for external disconnects
+                 this.cserver.getPluginManager().callEvent(event);
+             }
+ 
+@@ -454,6 +_,12 @@
+     }
+ 
+     private void disconnect0(DisconnectionDetails disconnectionDetails) {
++        // MultiPaper start - don't send a disconnect packet for external disconnects
++        final Component multiPaperReason = disconnectionDetails.reason();
++        final boolean shouldKick = multiPaperReason != puregero.multipaper.externalserverprotocol.PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT
++            && !(multiPaperReason == puregero.multipaper.externalserverprotocol.PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && this instanceof ServerGamePacketListenerImpl gamePacketListener && gamePacketListener.player instanceof puregero.multipaper.ExternalPlayer);
++        if (shouldKick)
++        // MultiPaper end
+         this.connection
+                 .send(
+                         new ClientboundDisconnectPacket(disconnectionDetails.reason()),

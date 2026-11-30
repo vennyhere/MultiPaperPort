@@ -1,0 +1,53 @@
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -897,6 +_,7 @@
+     }
+ 
+     private boolean skipPlayer(ServerPlayer player) {
++        if (puregero.multipaper.MultiPaper.isExternalPlayer(player)) return true; // MultiPaper - skip external players
+         return player.isSpectator() && !this.level.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS);
+     }
+ 
+@@ -1043,6 +_,7 @@
+ 
+     // Paper start - optimise entity tracker
+     private void newTrackerTick() {
++        if (this.level.inactiveTracker.tick()) return; // MultiPaper - inactive tracker
+         final ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup entityLookup = (ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server.ServerEntityLookup)((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)this.level).moonrise$getEntityLookup();;
+ 
+         final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.entity.Entity> trackerEntities = entityLookup.trackerEntities;
+@@ -1316,7 +_,16 @@
+ 
+         @Override
+         public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) {
++            // MultiPaper start - Are we ticking this entity? If so, sync the update to other servers
++            final Entity controllingPassenger = puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(this.entity);
++            final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = puregero.multipaper.MultiPaper.getChunkHolder(this.entity);
++            if (!puregero.multipaper.MultiPaper.isExternalPlayer(controllingPassenger)
++                && (puregero.multipaper.MultiPaper.isRealPlayer(controllingPassenger) || puregero.multipaper.MultiPaper.isChunkLocal(newChunkHolder))) {
++                puregero.multipaper.MultiPaperEntitiesHandler.onEntityUpdate(this.entity, packet, newChunkHolder);
++            }
++            // MultiPaper end
+             for (ServerPlayerConnection serverPlayerConnection : this.seenBy) {
++                if (puregero.multipaper.MultiPaper.isExternalPlayer(serverPlayerConnection.getPlayer())) continue; // MultiPaper - only send to local players
+                 serverPlayerConnection.send(packet);
+             }
+         }
+@@ -1324,7 +_,7 @@
+         @Override
+         public void sendToTrackingPlayersAndSelf(Packet<? super ClientGamePacketListener> packet) {
+             this.sendToTrackingPlayers(packet);
+-            if (this.entity instanceof ServerPlayer serverPlayer) {
++            if (this.entity instanceof ServerPlayer serverPlayer && puregero.multipaper.MultiPaper.isRealPlayer(serverPlayer)) { // MultiPaper - only send to real player
+                 serverPlayer.connection.send(packet);
+             }
+         }
+@@ -1356,7 +_,7 @@
+ 
+         public void updatePlayer(ServerPlayer player) {
+             org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
+-            if (player != this.entity) {
++            if (player != this.entity && puregero.multipaper.MultiPaper.isRealPlayer(player)) { // MultiPaper - don't track for external players
+                 // Paper start - remove allocation of Vec3D here
+                 // Vec3 vec3 = player.position().subtract(this.entity.position());
+                 double vec3_dx = player.getX() - this.entity.getX();

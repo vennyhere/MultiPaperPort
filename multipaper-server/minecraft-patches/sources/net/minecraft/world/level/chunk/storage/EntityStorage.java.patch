@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/chunk/storage/EntityStorage.java
++++ b/net/minecraft/world/level/chunk/storage/EntityStorage.java
+@@ -51,7 +_,7 @@
+             this.reportLoadFailureIfPresent(completableFuture, pos);
+             return completableFuture.thenApplyAsync(entitiesTag -> {
+                 if (entitiesTag.isEmpty()) {
+-                    this.emptyChunks.add(pos.toLong());
++                    // this.emptyChunks.add(pos.toLong()); // MultiPaper - don't cache empty chunks, another server may write to them
+                     return emptyChunk(pos);
+                 } else {
+                     try {
+@@ -92,6 +_,7 @@
+             if (this.emptyChunks.add(pos.toLong())) {
+                 this.reportSaveFailureIfPresent(this.simpleRegionStorage.write(pos, IOWorker.STORE_EMPTY), pos);
+             }
++            this.emptyChunks.remove(pos.toLong()); // MultiPaper - don't cache empty chunks, another server may write to them
+         } else {
+             try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(ChunkAccess.problemPath(pos), LOGGER)) {
+                 ListTag listTag = new ListTag();

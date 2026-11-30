@@ -1,0 +1,61 @@
+--- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
++++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
+@@ -369,6 +_,14 @@
+                 postLoadChunk(level, this.entities, this.blockEntities),
+                 BlendingData.unpack(this.blendingData)
+             );
++            // MultiPaper start - Keep copy of entities and block entities until they're loaded
++            final net.minecraft.nbt.ListTag multiPaperEntities = new net.minecraft.nbt.ListTag();
++            multiPaperEntities.addAll(this.entities);
++            final net.minecraft.nbt.ListTag multiPaperBlockEntities = new net.minecraft.nbt.ListTag();
++            multiPaperBlockEntities.addAll(this.blockEntities);
++            ((LevelChunk) chunkAccess).entitiesToLoad = multiPaperEntities;
++            ((LevelChunk) chunkAccess).blockEntitiesToLoad = multiPaperBlockEntities;
++            // MultiPaper end - Keep copy of entities and block entities until they're loaded
+         } else {
+             ProtoChunkTicks<Block> protoChunkTicks = ProtoChunkTicks.load(this.packedTicks.blocks());
+             ProtoChunkTicks<Fluid> protoChunkTicks1 = ProtoChunkTicks.load(this.packedTicks.fluids());
+@@ -423,6 +_,8 @@
+             }
+         }
+ 
++        chunkAccess.unsaved = false; // MultiPaper - No point saving something that we just loaded
++
+         if (chunkType == ChunkType.LEVELCHUNK) {
+             return this.loadStarlightLightData(level, new ImposterProtoChunk((LevelChunk)chunkAccess, false)); // Paper - starlight
+         } else {
+@@ -562,6 +_,15 @@
+         }
+     }
+ 
++    // MultiPaper start - serialize a chunk to send to another server
++    public static CompoundTag writeForMultiPaper(ServerLevel level, ChunkAccess chunk) {
++        final boolean shouldSave = chunk.unsaved;
++        final CompoundTag tag = copyOf(level, chunk).write();
++        if (shouldSave) tag.putBoolean("shouldSave", true);
++        return tag;
++    }
++    // MultiPaper end - serialize a chunk to send to another server
++
+     public CompoundTag write() {
+         CompoundTag compoundTag = NbtUtils.addCurrentDataVersion(new CompoundTag());
+         compoundTag.putInt("xPos", this.chunkPos.x);
+@@ -663,10 +_,14 @@
+         return tag != null ? tag.read("Status", ChunkStatus.CODEC).orElse(ChunkStatus.EMPTY) : ChunkStatus.EMPTY;
+     }
+ 
+-    private static LevelChunk.@Nullable PostLoadProcessor postLoadChunk(ServerLevel level, List<CompoundTag> entities, List<CompoundTag> blockEntities) {
+-        return entities.isEmpty() && blockEntities.isEmpty()
+-            ? null
+-            : chunk -> {
++    private static LevelChunk.@Nullable PostLoadProcessor postLoadChunk(ServerLevel level, List<CompoundTag> entitiesOriginal, List<CompoundTag> blockEntitiesOriginal) {
++        return chunk -> { // MultiPaper - always run, the entity/block entity lists may be modified by other servers before this chunk is loaded
++                // MultiPaper start - Keep copy of entities and block entities until they're loaded
++                final List<CompoundTag> entities = chunk.entitiesToLoad != null ? chunk.entitiesToLoad.stream().map(tag -> (CompoundTag) tag).toList() : entitiesOriginal;
++                final List<CompoundTag> blockEntities = chunk.blockEntitiesToLoad != null ? chunk.blockEntitiesToLoad.stream().map(tag -> (CompoundTag) tag).toList() : blockEntitiesOriginal;
++                chunk.entitiesToLoad = null;
++                chunk.blockEntitiesToLoad = null;
++                // MultiPaper end - Keep copy of entities and block entities until they're loaded
+                 if (!entities.isEmpty()) {
+                     try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(chunk.problemPath(), LOGGER)) {
+                         level.addLegacyChunkEntities(

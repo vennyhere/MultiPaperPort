@@ -1,0 +1,33 @@
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -172,7 +_,13 @@
+ 
+         java.util.Objects.checkFromToIndex(0, size, raw.length);
+         for (int i = 0; i < size; ++i) {
++            // MultiPaper start - Lock entity ticking chunks, and don't tick this chunk if we don't own it
++            final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder multiPaperHolder = raw[i].moonrise$getChunkHolder();
++            if (multiPaperHolder != null && !multiPaperHolder.hasExternalLockRequest) puregero.multipaper.MultiPaper.lockChunk(multiPaperHolder);
++            if (puregero.multipaper.MultiPaper.isChunkLocal(raw[i])) {
++            // MultiPaper end
+             world.tickChunk(raw[i], randomTickSpeed);
++            } // MultiPaper
+ 
+             // call mid-tick tasks for chunk system
+             if ((i & 7) == 0) {
+@@ -517,7 +_,7 @@
+         profiler.push("broadcast");
+ 
+         for (ChunkHolder chunkHolder : this.chunkHoldersToBroadcast) {
+-            LevelChunk tickingChunk = chunkHolder.getChunkToSend(); // Paper - rewrite chunk system
++            LevelChunk tickingChunk = chunkHolder.moonrise$getRealChunkHolder().externalSubscribers.isEmpty() ? chunkHolder.getChunkToSend() : chunkHolder.moonrise$getFullChunk(); // Paper - rewrite chunk system // MultiPaper - other servers need changes even when the chunk isn't sendable to players
+             if (tickingChunk != null) {
+                 chunkHolder.broadcastChanges(tickingChunk);
+             }
+@@ -601,6 +_,7 @@
+     }
+ 
+     private void tickSpawningChunk(LevelChunk chunk, long timeInhabited, List<MobCategory> spawnCategories, NaturalSpawner.SpawnState spawnState) {
++        if (!puregero.multipaper.MultiPaper.isChunkLocal(chunk)) return; // MultiPaper - Don't tick this chunk if we don't own it
+         ChunkPos pos = chunk.getPos();
+         chunk.incrementInhabitedTime(timeInhabited);
+         if (true) { // Paper - rewrite chunk system

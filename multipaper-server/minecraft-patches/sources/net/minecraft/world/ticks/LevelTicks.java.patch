@@ -1,0 +1,33 @@
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -44,10 +_,19 @@
+         }
+     };
+ 
++    public net.minecraft.server.level.@org.jspecify.annotations.Nullable ServerLevel level; // MultiPaper - add level
++
+     public LevelTicks(LongPredicate tickCheck) {
+         this.tickCheck = tickCheck;
+     }
+ 
++    // MultiPaper start - add level
++    public LevelTicks(net.minecraft.server.level.ServerLevel level, LongPredicate tickCheck) {
++        this(tickCheck);
++        this.level = level;
++    }
++    // MultiPaper end - add level
++
+     public void addContainer(ChunkPos chunkPos, LevelChunkTicks<T> chunkTicks) {
+         long packedChunkPos = chunkPos.toLong();
+         this.allContainers.put(packedChunkPos, chunkTicks);
+@@ -109,6 +_,10 @@
+                 LevelChunkTicks<T> levelChunkTicks = this.allContainers.get(longKey);
+                 if (levelChunkTicks == null) {
+                     objectIterator.remove();
++                // MultiPaper start - Don't tick chunks that aren't owned by us
++                } else if (this.level != null && levelChunkTicks.count() > 0 && !puregero.multipaper.MultiPaper.isChunkLocal(this.level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(longKey))) {
++                    levelChunkTicks.getAll().forEach(tick -> tick.triggerTick++); // Freeze ticks in chunks we don't own
++                // MultiPaper end - Don't tick chunks that aren't owned by us
+                 } else {
+                     ScheduledTick<T> scheduledTick = levelChunkTicks.peek();
+                     if (scheduledTick == null) {

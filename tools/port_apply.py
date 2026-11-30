@@ -48,7 +48,7 @@ for fn in sorted(os.listdir(LEG)):
         body = diff[diff.index('--- '):] if '--- ' in diff else diff
         body = re.sub(r'(?m)^--- a/src/main/java/', '--- a/', body)
         body = re.sub(r'(?m)^\+\+\+ b/src/main/java/', '+++ b/', body)
-        r = subprocess.run(['patch', '-p1', '--fuzz=3', '-N', '--no-backup-if-mismatch', '-r', rej, '-d', target],
+        r = subprocess.run(['patch', '-p1', '--fuzz=2', '-N', '--no-backup-if-mismatch', '-r', rej, '-d', target],
                            input=body.encode('utf-8'), capture_output=True)
         out = r.stdout.decode('utf-8', 'replace')
         failed = len(re.findall(r'FAILED', out)); total = len(re.findall(r'(?m)^@@', body))

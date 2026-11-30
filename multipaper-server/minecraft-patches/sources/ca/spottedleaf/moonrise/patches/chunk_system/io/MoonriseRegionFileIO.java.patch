@@ -1,0 +1,39 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
+@@ -769,6 +_,14 @@
+                                             final boolean intendingToBlock, final Priority priority) {
+         final RegionDataController taskController = getControllerFor(world, type);
+ 
++        // MultiPaper start - event based io: request the data from the master without blocking an IO thread,
++        // unless there is an in-progress task (e.g. a pending write) that must be honoured first
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage() && puregero.multipaper.config.MultiPaperConfiguration.get().optimizations.useEventBasedIo
++            && taskController.chunkTasks.get(CoordinateUtils.getChunkKey(chunkX, chunkZ)) == null) {
++            return puregero.multipaper.MultiPaperIO.loadDataAsync(world, chunkX, chunkZ, type, onComplete, intendingToBlock, priority);
++        }
++        // MultiPaper end - event based io
++
+         final ImmediateCallbackCompletion callbackInfo = new ImmediateCallbackCompletion();
+ 
+         final long key = CoordinateUtils.getChunkKey(chunkX, chunkZ);
+@@ -873,6 +_,12 @@
+             }
+         }, true, priority);
+ 
++        // MultiPaper start - don't block the main thread, the master's reply may need it
++        if (!ret.isDone() && ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) {
++            world.getChunkSource().mainThreadProcessor.managedBlock(ret::isDone);
++        }
++        // MultiPaper end
++
+         try {
+             return ret.join();
+         } catch (final CompletionException ex) {
+@@ -1428,7 +_,7 @@
+ 
+         public final RegionFileType type;
+         private final PrioritisedExecutor compressionExecutor;
+-        private final ConcurrentLong2ReferenceChainedHashTable<ChunkIOTask> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();
++        public final ConcurrentLong2ReferenceChainedHashTable<ChunkIOTask> chunkTasks // MultiPaper - public = new ConcurrentLong2ReferenceChainedHashTable<>();
+         private final AreaDependentQueue regionIoQueue;
+ 
+         private final AtomicLong inProgressTasks = new AtomicLong();
