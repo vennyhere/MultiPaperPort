@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/entity/EntityEquipment.java
++++ b/net/minecraft/world/entity/EntityEquipment.java
+@@ -27,7 +_,10 @@
+         this(new EnumMap<>(EquipmentSlot.class));
+     }
+ 
++    public puregero.multipaper.@org.jspecify.annotations.Nullable EquipmentFilter multiPaperListener; // MultiPaper - player equipment sync
++
+     public ItemStack set(EquipmentSlot slot, ItemStack stack) {
++        if (this.multiPaperListener != null) this.multiPaperListener.onSet(slot, stack); // MultiPaper - player equipment sync
+         return Objects.requireNonNullElse(this.items.put(slot, stack), ItemStack.EMPTY);
+     }
+ 

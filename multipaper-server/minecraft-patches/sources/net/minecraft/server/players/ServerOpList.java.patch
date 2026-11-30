@@ -1,0 +1,18 @@
+--- a/net/minecraft/server/players/ServerOpList.java
++++ b/net/minecraft/server/players/ServerOpList.java
+@@ -25,6 +_,7 @@
+         if (super.add(entry)) {
+             if (entry.getUser() != null) {
+                 this.notificationService.playerOped(entry);
++                puregero.multipaper.externalserverprotocol.OpPlayerPacket.broadcast(entry.getUser().name(), entry.getUser().id(), entry.permissions().level().id(), entry.getBypassesPlayerLimit()); // MultiPaper
+             }
+ 
+             return true;
+@@ -40,6 +_,7 @@
+             if (serverOpListEntry != null) {
+                 this.notificationService.playerDeoped(serverOpListEntry);
+             }
++            puregero.multipaper.externalserverprotocol.DeopPlayerPacket.broadcast(user.name(), user.id()); // MultiPaper
+ 
+             return true;
+         } else {

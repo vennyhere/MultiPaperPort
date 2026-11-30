@@ -1,0 +1,47 @@
+--- a/net/minecraft/world/food/FoodData.java
++++ b/net/minecraft/world/food/FoodData.java
+@@ -21,9 +_,17 @@
+     public int starvationRate = 80;
+     // CraftBukkit end
+ 
++    // MultiPaper start - sync hunger
++    public net.minecraft.server.level.@org.jspecify.annotations.Nullable ServerPlayer multiPaperPlayer;
++    private void multiPaperSync() {
++        if (this.multiPaperPlayer != null) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.multiPaperPlayer, new puregero.multipaper.externalserverprotocol.PlayerFoodUpdatePacket(this.multiPaperPlayer));
++    }
++    // MultiPaper end
++
+     private void add(int nutrition, float saturationLevel) {
+         this.foodLevel = Mth.clamp(nutrition + this.foodLevel, 0, 20);
+         this.saturationLevel = Mth.clamp(saturationLevel + this.saturationLevel, 0.0F, (float)this.foodLevel);
++        this.multiPaperSync(); // MultiPaper
+     }
+ 
+     public void eat(int nutrition, float saturationModifier) {
+@@ -53,12 +_,14 @@
+             this.exhaustionLevel -= 4.0F;
+             if (this.saturationLevel > 0.0F) {
+                 this.saturationLevel = Math.max(this.saturationLevel - 1.0F, 0.0F);
++                this.multiPaperSync(); // MultiPaper
+             } else if (difficulty != Difficulty.PEACEFUL) {
+                 // CraftBukkit start
+                 org.bukkit.event.entity.FoodLevelChangeEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callFoodLevelChangeEvent(player, Math.max(this.foodLevel - 1, 0));
+ 
+                 if (!event.isCancelled()) {
+                     this.foodLevel = event.getFoodLevel();
++                    this.multiPaperSync(); // MultiPaper
+                 }
+ 
+                 player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(player.getBukkitEntity().getScaledHealth(), this.foodLevel, this.saturationLevel));
+@@ -134,9 +_,11 @@
+ 
+     public void setFoodLevel(int foodLevel) {
+         this.foodLevel = foodLevel;
++        this.multiPaperSync(); // MultiPaper
+     }
+ 
+     public void setSaturation(float saturationLevel) {
+         this.saturationLevel = saturationLevel;
++        this.multiPaperSync(); // MultiPaper
+     }
+ }

@@ -1,0 +1,23 @@
+--- a/net/minecraft/network/syncher/SynchedEntityData.java
++++ b/net/minecraft/network/syncher/SynchedEntityData.java
+@@ -178,6 +_,20 @@
+     // Paper start
+     // We need to pack all as we cannot rely on "non default values" or "dirty" ones.
+     // Because these values can possibly be desynced on the client.
++    // MultiPaper start - Non-nullable list of every value
++    public List<SynchedEntityData.DataValue<?>> getAll() {
++        List<SynchedEntityData.DataValue<?>> list = new java.util.ArrayList<>();
++        for (DataItem<?> dataItem : this.itemsById) {
++            if (dataItem != null) list.add(dataItem.value());
++        }
++        return list;
++    }
++
++    public <T> SynchedEntityData.DataItem<T> multiPaperGetItem(EntityDataAccessor<T> key) {
++        return (SynchedEntityData.DataItem<T>) this.itemsById[key.id()];
++    }
++    // MultiPaper end
++
+     public List<SynchedEntityData.DataValue<?>> packAll() {
+         final List<SynchedEntityData.DataValue<?>> list = new ArrayList<>(this.itemsById.length);
+         for (final DataItem<?> dataItem : this.itemsById) {

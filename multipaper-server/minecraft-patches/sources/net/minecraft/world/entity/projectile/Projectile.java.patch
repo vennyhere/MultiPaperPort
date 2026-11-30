@@ -1,0 +1,44 @@
+--- a/net/minecraft/world/entity/projectile/Projectile.java
++++ b/net/minecraft/world/entity/projectile/Projectile.java
+@@ -43,6 +_,7 @@
+     public boolean leftOwner = false;
+     private boolean leftOwnerChecked;
+     public boolean hasBeenShot = false;
++    private boolean hasHitEntity; // MultiPaper
+     private @Nullable Entity lastDeflectedBy;
+     protected boolean hitCancelled = false; // CraftBukkit
+ 
+@@ -97,7 +_,7 @@
+     @Override
+     protected void readAdditionalSaveData(ValueInput input) {
+         this.setOwner(EntityReference.read(input, "Owner"));
+-        if (this instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl && this.level().paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && this.level().paperConfig().misc.legacyEnderPearlBehavior) { this.owner = null; } // Paper - Reset pearls when they stop being ticked; Don't store shooter name for pearls to block enderpearl travel exploit
++        if (false && this instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl && this.level().paperConfig().fixes.disableUnloadedChunkEnderpearlExploit && this.level().paperConfig().misc.legacyEnderPearlBehavior) { this.owner = null; } // MultiPaper - pearls must keep their owner when moving between servers // Paper - Reset pearls when they stop being ticked; Don't store shooter name for pearls to block enderpearl travel exploit
+         this.leftOwner = input.getBooleanOr("LeftOwner", false);
+         this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
+     }
+@@ -347,11 +_,24 @@
+     protected void onItemBreak(Item item) {
+     }
+ 
++    public void onHit0(HitResult hitResult) { this.onHit(hitResult); } // MultiPaper - expose onHit
++
+     protected void onHit(HitResult result) {
+         HitResult.Type type = result.getType();
+         if (type == HitResult.Type.ENTITY) {
+             EntityHitResult entityHitResult = (EntityHitResult)result;
+             Entity entity = entityHitResult.getEntity();
++            // MultiPaper start - handle entity hits on the entity's server
++            if (this.hasHitEntity) {
++                return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
++            }
++            this.hasHitEntity = true;
++            puregero.multipaper.ExternalServerConnection entityOwner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(entity);
++            if (entityOwner != null) {
++                entityOwner.send(new puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket(this, entity, result.getLocation()));
++                return;
++            }
++            // MultiPaper end
+             if (entity.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
+                 projectile.deflect(ProjectileDeflection.AIM_DEFLECT, this.getOwner(), this.owner, true);
+             }

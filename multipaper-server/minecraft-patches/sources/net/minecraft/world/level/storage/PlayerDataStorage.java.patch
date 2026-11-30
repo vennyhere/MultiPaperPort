@@ -1,0 +1,41 @@
+--- a/net/minecraft/world/level/storage/PlayerDataStorage.java
++++ b/net/minecraft/world/level/storage/PlayerDataStorage.java
+@@ -35,6 +_,12 @@
+         try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(player.problemPath(), LOGGER)) {
+             TagValueOutput tagValueOutput = TagValueOutput.createWithContext(scopedCollector, player.registryAccess());
+             player.saveWithoutId(tagValueOutput);
++            // MultiPaper start - player data is stored on the master
++            if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++                puregero.multipaper.MultiPaper.writePlayer(this.playerDir.getAbsoluteFile().getParentFile().getName(), player.getStringUUID(), tagValueOutput.buildResult());
++                return;
++            }
++            // MultiPaper end
+             Path path = this.playerDir.toPath();
+             Path path1 = Files.createTempFile(path, player.getStringUUID() + "-", ".dat");
+             CompoundTag compoundTag = tagValueOutput.buildResult();
+@@ -48,6 +_,7 @@
+     }
+ 
+     private void backup(NameAndId nameAndId, String suffix) {
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) return; // MultiPaper - no local files to back up
+         Path path = this.playerDir.toPath();
+         String string = nameAndId.id().toString();
+         Path path1 = path.resolve(string + suffix);
+@@ -62,6 +_,17 @@
+     }
+ 
+     private Optional<CompoundTag> load(NameAndId nameAndId, String suffix) {
++        // MultiPaper start - player data is stored on the master
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            if (!".dat".equals(suffix)) return Optional.empty(); // the master keeps its own backups
++            try {
++                return Optional.ofNullable(puregero.multipaper.MultiPaper.readPlayer(this.playerDir.getAbsoluteFile().getParentFile().getName(), nameAndId.id().toString()));
++            } catch (Exception e) {
++                LOGGER.warn("Failed to load player data for {} from the master", nameAndId.name(), e);
++                return Optional.empty();
++            }
++        }
++        // MultiPaper end
+         File file = new File(this.playerDir, nameAndId.id() + suffix);
+         // Spigot start
+         boolean usingWrongFile = false;

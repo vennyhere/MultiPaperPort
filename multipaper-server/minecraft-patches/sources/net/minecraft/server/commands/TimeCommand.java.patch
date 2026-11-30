@@ -1,0 +1,18 @@
+--- a/net/minecraft/server/commands/TimeCommand.java
++++ b/net/minecraft/server/commands/TimeCommand.java
+@@ -63,6 +_,7 @@
+             org.bukkit.Bukkit.getPluginManager().callEvent(event);
+             if (!event.isCancelled()) {
+                 serverLevel.setDayTime(serverLevel.getDayTime() + event.getSkipAmount());
++                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.TimeUpdatePacket(serverLevel, true)); // MultiPaper
+             }
+             // CraftBukkit end
+         }
+@@ -79,6 +_,7 @@
+             org.bukkit.Bukkit.getPluginManager().callEvent(event);
+             if (!event.isCancelled()) {
+                 serverLevel.setDayTime(serverLevel.getDayTime() + event.getSkipAmount());
++                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.TimeUpdatePacket(serverLevel, true)); // MultiPaper
+             }
+             // CraftBukkit end
+         }

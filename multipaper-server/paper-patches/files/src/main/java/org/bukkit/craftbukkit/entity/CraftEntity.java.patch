@@ -1,0 +1,54 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
+@@ -97,7 +_,7 @@
+     protected Entity entity;
+     private final EntityType entityType;
+     private EntityDamageEvent lastDamageEvent;
+-    private final CraftPersistentDataContainer persistentDataContainer = new CraftPersistentDataContainer(CraftEntity.DATA_TYPE_REGISTRY);
++    private final CraftPersistentDataContainer persistentDataContainer = new puregero.multipaper.MultiPaperDirtyCraftPersistentDataContainer(this, CraftEntity.DATA_TYPE_REGISTRY); // MultiPaper - sync persistent data container
+     // Paper start - Folia shedulers
+     public final io.papermc.paper.threadedregions.EntityScheduler taskScheduler = new io.papermc.paper.threadedregions.EntityScheduler(this);
+     private final io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler apiScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler(this);
+@@ -329,6 +_,12 @@
+             }
+         }
+ 
++        // MultiPaper start - teleport external entities on their server too
++        ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = puregero.multipaper.MultiPaper.getChunkHolder(entity);
++        if (newChunkHolder != null && newChunkHolder.externalOwner != null && !newChunkHolder.externalOwner.isMe()) {
++            newChunkHolder.externalOwner.getConnection().send(new puregero.multipaper.externalserverprotocol.EntityTeleportPacket(entity, location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch()));
++        }
++        // MultiPaper end
+         return this.entity.teleport(new TeleportTransition(
+             ((CraftWorld) location.getWorld()).getHandle(),
+             CraftLocation.toVec3(location),
+@@ -402,6 +_,29 @@
+         }
+         return result;
+     }
++
++    @Override
++    // MultiPaper start
++    @Override
++    public boolean isInExternalChunk() {
++        return puregero.multipaper.MultiPaper.isChunkExternal(this.entity.level().getChunkIfLoaded(this.entity.blockPosition()));
++    }
++
++    @Override
++    public boolean isInLocalChunk() {
++        return puregero.multipaper.MultiPaper.isChunkLocal(this.entity.level().getChunkIfLoaded(this.entity.blockPosition()));
++    }
++
++    @Override
++    public void setFake() {
++        this.getHandle().setFake();
++    }
++
++    @Override
++    public boolean isFake() {
++        return this.getHandle().isFake();
++    }
++    // MultiPaper end
+ 
+     @Override
+     public int getEntityId() {

@@ -1,0 +1,40 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EnderDragonPart.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EnderDragonPart.java
+@@ -19,13 +_,35 @@
+     public final String name;
+     private final EntityDimensions size;
+ 
+-    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height) {
++    public EnderDragonPart(EnderDragon parentMob, String name, float width, float height, String uuidSuffix) { // MultiPaper - add unique suffix
+         super(parentMob.getType(), parentMob.level());
+         this.size = EntityDimensions.scalable(width, height);
+         this.refreshDimensions();
+         this.parentMob = parentMob;
+         this.name = name;
+-    }
++        this.setUUID(deterministicUUID(parentMob.getUUID().toString(), uuidSuffix)); // MultiPaper
++    }
++
++    // MultiPaper start - deterministic part UUIDs/ids so parts can be identified across servers
++    public void regenerateUUID(EnderDragon owner, String uuidSuffix, int id) {
++        this.setId(id);
++        this.setUUID(deterministicUUID(owner.getUUID().toString(), uuidSuffix));
++    }
++
++    private static java.util.UUID deterministicUUID(String str1, String str2) {
++        try {
++            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
++            byte[] hash1 = digest.digest(str1.getBytes(java.nio.charset.StandardCharsets.UTF_8));
++            byte[] hash2 = digest.digest(str2.getBytes(java.nio.charset.StandardCharsets.UTF_8));
++            byte[] combinedHash = new byte[hash1.length + hash2.length];
++            System.arraycopy(hash1, 0, combinedHash, 0, hash1.length);
++            System.arraycopy(hash2, 0, combinedHash, hash1.length, hash2.length);
++            return java.util.UUID.nameUUIDFromBytes(combinedHash);
++        } catch (java.security.NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++    // MultiPaper end
+ 
+     // Purpur start - Ridables
+     @Override

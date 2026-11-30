@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/damagesource/DamageSources.java
++++ b/net/minecraft/world/damagesource/DamageSources.java
+@@ -17,6 +_,12 @@
+ 
+ public class DamageSources {
+     private final Registry<DamageType> damageTypes;
++
++    // MultiPaper start
++    public net.minecraft.core.Holder<DamageType> getDamageType(net.minecraft.resources.ResourceKey<DamageType> key) {
++        return this.damageTypes.getOrThrow(key);
++    }
++    // MultiPaper end
+     private final DamageSource inFire;
+     private final DamageSource campfire;
+     private final DamageSource lightningBolt;

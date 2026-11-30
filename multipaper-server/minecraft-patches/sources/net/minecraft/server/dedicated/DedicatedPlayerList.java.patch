@@ -1,0 +1,25 @@
+--- a/net/minecraft/server/dedicated/DedicatedPlayerList.java
++++ b/net/minecraft/server/dedicated/DedicatedPlayerList.java
+@@ -21,16 +_,18 @@
+     @Override
+     public void loadAndSaveFiles() {
+         // Paper end - fix converting txt to json file
++        // MultiPaper start - why are we saving these if we haven't modified them? (they live on the master)
+         this.loadUserBanList();
+-        this.saveUserBanList();
++        if (!puregero.multipaper.MultiPaper.useMasterRegionStorage()) this.saveUserBanList();
+         this.loadIpBanList();
+-        this.saveIpBanList();
++        if (!puregero.multipaper.MultiPaper.useMasterRegionStorage()) this.saveIpBanList();
+         this.loadOps();
+         this.loadWhiteList();
+-        this.saveOps();
+-        if (!this.getWhiteList().getFile().exists()) {
++        if (!puregero.multipaper.MultiPaper.useMasterRegionStorage()) this.saveOps();
++        if (!puregero.multipaper.MultiPaper.useMasterRegionStorage() && !this.getWhiteList().getFile().exists()) {
+             this.saveWhiteList();
+         }
++        // MultiPaper end
+     }
+ 
+     @Override

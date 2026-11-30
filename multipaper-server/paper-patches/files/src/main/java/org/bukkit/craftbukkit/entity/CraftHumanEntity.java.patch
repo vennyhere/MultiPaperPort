@@ -1,0 +1,44 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
+@@ -79,7 +_,7 @@
+ 
+     private CraftInventoryPlayer inventory;
+     private final CraftInventory enderChest;
+-    protected final PermissibleBase perm = new PermissibleBase(this);
++    public final PermissibleBase perm = new PermissibleBase(this); // MultiPaper - make public
+     private boolean op;
+     private GameMode mode;
+ 
+@@ -255,12 +_,12 @@
+ 
+     @Override
+     public boolean hasPermission(String name) {
+-        return this.perm.hasPermission(name);
++        return this.perm.hasPermission(name) || (this instanceof CraftPlayer player && Boolean.parseBoolean(player.getData("permission." + name))); // MultiPaper
+     }
+ 
+     @Override
+     public boolean hasPermission(Permission perm) {
+-        return this.perm.hasPermission(perm);
++        return this.perm.hasPermission(perm) || (this instanceof CraftPlayer player && Boolean.parseBoolean(player.getData("permission." + perm.getName()))); // MultiPaper
+     }
+ 
+     @Override
+@@ -841,7 +_,7 @@
+ 
+     @Override
+     public void setSaturation(float value) {
+-        this.getHandle().getFoodData().saturationLevel = value;
++        this.getHandle().getFoodData().setSaturation(value); // MultiPaper - sync hunger
+     }
+ 
+     @Override
+@@ -851,7 +_,7 @@
+ 
+     @Override
+     public void setFoodLevel(int value) {
+-        this.getHandle().getFoodData().foodLevel = value;
++        this.getHandle().getFoodData().setFoodLevel(value); // MultiPaper - sync hunger
+     }
+ 
+     @Override

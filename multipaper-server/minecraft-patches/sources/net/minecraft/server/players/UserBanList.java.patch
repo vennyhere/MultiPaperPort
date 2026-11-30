@@ -1,0 +1,18 @@
+--- a/net/minecraft/server/players/UserBanList.java
++++ b/net/minecraft/server/players/UserBanList.java
+@@ -32,6 +_,7 @@
+     @Override
+     public boolean add(UserBanListEntry entry) {
+         if (super.add(entry)) {
++            if (entry.getUser() != null) puregero.multipaper.externalserverprotocol.BanPlayerPacket.broadcast(entry.getUser().name(), entry.getUser().id(), entry.getCreated(), entry.getExpires(), entry.getReason(), entry.getSource()); // MultiPaper
+             if (entry.getUser() != null) {
+                 this.notificationService.playerBanned(entry);
+             }
+@@ -45,6 +_,7 @@
+     @Override
+     public boolean remove(NameAndId user) {
+         if (super.remove(user)) {
++            puregero.multipaper.externalserverprotocol.PardonPlayerPacket.broadcast(user.name(), user.id()); // MultiPaper
+             this.notificationService.playerUnbanned(user);
+             return true;
+         } else {

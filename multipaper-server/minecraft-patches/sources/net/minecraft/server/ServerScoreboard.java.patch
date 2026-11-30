@@ -1,0 +1,28 @@
+--- a/net/minecraft/server/ServerScoreboard.java
++++ b/net/minecraft/server/ServerScoreboard.java
+@@ -315,11 +_,24 @@
+     }
+     // CraftBukkit start - Send to players
+     private void broadcastAll(Packet<?> packet) {
++        if (org.bukkit.Bukkit.getScoreboardManager() == null) return; // MultiPaper - Server hasn't started yet
++        final boolean mainScoreboard = this == ((org.bukkit.craftbukkit.scoreboard.CraftScoreboard) org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard()).getHandle(); // MultiPaper
+         for (ServerPlayer serverPlayer : this.server.getPlayerList().players) {
+-            if (serverPlayer.getBukkitEntity().getScoreboard().getHandle() == this) {
++            if (serverPlayer.getBukkitEntity().getScoreboard().getHandle() == this && !(mainScoreboard && puregero.multipaper.MultiPaper.isExternalPlayer(serverPlayer))) { // MultiPaper - external players get the scoreboard from their own server
+                 serverPlayer.connection.send(packet);
+             }
+         }
++
++        // MultiPaper start - Only sync the main scoreboard for now
++        if (mainScoreboard && puregero.multipaper.config.MultiPaperConfiguration.get().syncSettings.syncScoreboards && !puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket.updating) {
++            if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetObjectivePacket setObjectivePacket) {
++                net.minecraft.world.scores.Objective objective = this.getObjective(setObjectivePacket.getObjectiveName());
++                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket(null, objective != null ? objective.getCriteria() : null, packet));
++            } else {
++                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket(null, packet));
++            }
++        }
++        // MultiPaper end
+     }
+     // CraftBukkit end
+ }

@@ -1,0 +1,79 @@
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -594,6 +_,14 @@
+         return true;
+     }
+ 
++    // MultiPaper start
++    public void tickDeathIfDead() {
++        if (this.isDeadOrDying() && this.level().shouldTickDeath(this)) {
++            this.tickDeath();
++        }
++    }
++    // MultiPaper end
++
+     protected void tickDeath() {
+         this.deathTime++;
+         if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
+@@ -1313,9 +_,12 @@
+     protected void onEffectAdded(MobEffectInstance effectInstance, @Nullable Entity entity) {
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
++            if (!puregero.multipaper.MultiPaper.isExternalPlayer(this)) { // MultiPaper - external players get their attributes from their own server
+             effectInstance.getEffect().value().addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
+             this.sendEffectToPassengers(effectInstance);
++            } // MultiPaper
+         }
++        puregero.multipaper.MultiPaperEffectsHandler.onEffectAdd(this, effectInstance); // MultiPaper
+     }
+ 
+     public void sendEffectToPassengers(MobEffectInstance effectInstance) {
+@@ -1329,7 +_,7 @@
+     protected void onEffectUpdated(MobEffectInstance effectInstance, boolean forced, @Nullable Entity entity) {
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
+-            if (forced) {
++            if (forced && !puregero.multipaper.MultiPaper.isExternalPlayer(this)) { // MultiPaper
+                 MobEffect mobEffect = effectInstance.getEffect().value();
+                 mobEffect.removeAttributeModifiers(this.getAttributes());
+                 mobEffect.addAttributeModifiers(this.getAttributes(), effectInstance.getAmplifier());
+@@ -1338,13 +_,16 @@
+ 
+             this.sendEffectToPassengers(effectInstance);
+         }
++        puregero.multipaper.MultiPaperEffectsHandler.onEffectAdd(this, effectInstance); // MultiPaper
+     }
+ 
+     protected void onEffectsRemoved(Collection<MobEffectInstance> effects) {
++        for (MobEffectInstance mobEffectInstance : effects) puregero.multipaper.MultiPaperEffectsHandler.onEffectRemove(this, mobEffectInstance); // MultiPaper
+         if (!this.level().isClientSide()) {
+             this.effectsDirty = true;
+ 
+             for (MobEffectInstance mobEffectInstance : effects) {
++                if (!puregero.multipaper.MultiPaper.isExternalPlayer(this)) // MultiPaper
+                 mobEffectInstance.getEffect().value().removeAttributeModifiers(this.getAttributes());
+ 
+                 for (Entity entity : this.getPassengers()) {
+@@ -1457,6 +_,13 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
++        // MultiPaper start - hurt entities owned by another server on that server
++        puregero.multipaper.ExternalServerConnection owner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(this);
++        if (owner != null) {
++            owner.send(new puregero.multipaper.externalserverprotocol.HurtEntityPacket(this, damageSource, amount));
++            return false;
++        }
++        // MultiPaper end
+         if (this.isInvulnerableTo(level, damageSource)) {
+             return false;
+         } else if (this.isRemoved() || this.dead || this.getHealth() <= 0.0F) { // CraftBukkit - Don't allow entities that got set to dead/killed elsewhere to get damaged and die
+@@ -3612,7 +_,7 @@
+                 // Paper start - EntityEquipmentChangedEvent, PlayerArmorChangeEvent
+                 final org.bukkit.inventory.ItemStack oldItem = CraftItemStack.asBukkitCopy(itemStack);
+                 final org.bukkit.inventory.ItemStack newItem = CraftItemStack.asBukkitCopy(itemBySlot);
+-                if (this instanceof ServerPlayer && equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
++                if (puregero.multipaper.MultiPaper.isRealPlayer(this) && equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) { // MultiPaper - only run PlayerArmorChangeEvent for local players
+                     new com.destroystokyo.paper.event.player.PlayerArmorChangeEvent((org.bukkit.entity.Player) this.getBukkitEntity(), com.destroystokyo.paper.event.player.PlayerArmorChangeEvent.SlotType.valueOf(equipmentSlot.name()), oldItem, newItem).callEvent();
+                 }
+                 // Paper end - EntityEquipmentChangedEvent, PlayerArmorChangeEvent

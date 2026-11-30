@@ -1,0 +1,81 @@
+--- a/net/minecraft/world/item/ItemStack.java
++++ b/net/minecraft/world/item/ItemStack.java
+@@ -172,6 +_,18 @@
+     private @Nullable Item item;
+     PatchedDataComponentMap components;
+     private @Nullable Entity entityRepresentation;
++    // MultiPaper start - track changes to items in player inventories so they can be synced to other servers
++    public boolean dirty = true;
++    public puregero.multipaper.@Nullable MultiPaperItemListener listeningComponent;
++
++    public void markDirty() {
++        if (this == EMPTY) return;
++        final puregero.multipaper.MultiPaperItemListener listener = this.listeningComponent;
++        if (listener == null || listener.markDirty()) {
++            this.dirty = true;
++        }
++    }
++    // MultiPaper end
+ 
+     public static DataResult<ItemStack> validateStrict(ItemStack stack) {
+         DataResult<Unit> dataResult = validateComponents(stack.getComponents());
+@@ -1016,14 +_,17 @@
+     // CraftBukkit start
+     public void restorePatch(DataComponentPatch datacomponentpatch) {
+         this.components.restorePatch(datacomponentpatch);
++        this.markDirty(); // MultiPaper
+     }
+     // CraftBukkit end
+ 
+     public <T> @Nullable T set(DataComponentType<T> component, @Nullable T value) {
++        this.markDirty(); // MultiPaper
+         return this.components.set(component, value);
+     }
+ 
+     public <T> @Nullable T set(TypedDataComponent<T> component) {
++        this.markDirty(); // MultiPaper
+         return this.components.set(component);
+     }
+ 
+@@ -1041,10 +_,12 @@
+     }
+ 
+     public <T> @Nullable T remove(DataComponentType<? extends T> component) {
++        this.markDirty(); // MultiPaper
+         return this.components.remove(component);
+     }
+ 
+     public void applyComponentsAndValidate(DataComponentPatch components) {
++        this.markDirty(); // MultiPaper
+         DataComponentPatch patch = this.components.asPatch();
+         this.components.applyPatch(components);
+         Optional<Error<ItemStack>> optional = validateStrict(this).error();
+@@ -1056,10 +_,12 @@
+ 
+     public void applyComponents(DataComponentPatch components) {
+         this.components.applyPatch(components);
++        this.markDirty(); // MultiPaper
+     }
+ 
+     public void applyComponents(DataComponentMap components) {
+         this.components.setAll(components);
++        this.markDirty(); // MultiPaper
+     }
+ 
+     // Paper start - (this is just a good no conflict location)
+@@ -1330,6 +_,7 @@
+         this.components = new PatchedDataComponentMap(this.item.components());
+         this.applyComponents(patch);
+         // Paper end - change base component prototype
++        this.markDirty(); // MultiPaper
+     }
+     // CraftBukkit end
+ 
+@@ -1375,6 +_,7 @@
+ 
+     public void setCount(int count) {
+         this.count = count;
++        this.markDirty(); // MultiPaper
+     }
+ 
+     public void limitSize(int maxSize) {

@@ -1,0 +1,28 @@
+--- a/net/minecraft/world/entity/player/Inventory.java
++++ b/net/minecraft/world/entity/player/Inventory.java
+@@ -52,7 +_,7 @@
+         )
+     );
+     private static final Component DEFAULT_NAME = Component.translatable("container.inventory");
+-    private final NonNullList<ItemStack> items = NonNullList.withSize(36, ItemStack.EMPTY);
++    public final puregero.multipaper.NonNullListFilter<ItemStack> items; // MultiPaper - Filter the inventory and sync it with other servers
+     private int selected;
+     public final Player player;
+     public final EntityEquipment equipment;
+@@ -135,6 +_,8 @@
+     public Inventory(Player player, EntityEquipment equipment) {
+         this.player = player;
+         this.equipment = equipment;
++        this.items = puregero.multipaper.NonNullListFilter.withSize(36, ItemStack.EMPTY, player, "items"); // MultiPaper - Filter the inventory and sync it with other servers
++        this.equipment.multiPaperListener = new puregero.multipaper.EquipmentFilter(player, equipment); // MultiPaper - sync armor and offhand with other servers
+     }
+ 
+     public int getSelectedSlot() {
+@@ -435,6 +_,7 @@
+     @Override
+     public ItemStack removeItem(int index, int count) {
+         if (index < this.items.size()) {
++            this.items.markDirty(index); // MultiPaper
+             return ContainerHelper.removeItem(this.items, index, count);
+         } else {
+             EquipmentSlot equipmentSlot = EQUIPMENT_SLOT_MAPPING.get(index);

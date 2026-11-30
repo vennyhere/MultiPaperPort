@@ -1,0 +1,84 @@
+--- a/net/minecraft/world/entity/raid/Raid.java
++++ b/net/minecraft/world/entity/raid/Raid.java
+@@ -154,7 +_,7 @@
+         , final Optional<org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer> persistentDataContainer // Paper - add persistent data container
+     ) {
+         this.started = started;
+-        this.active = active;
++        this.active = false; // MultiPaper - default to false, the server ticking the raid's center chunk activates it
+         this.ticksActive = ticksActive;
+         this.raidOmenLevel = raidOmenLevel;
+         this.groupsSpawned = groupsSpawned;
+@@ -276,13 +_,32 @@
+         this.active = false;
+         this.raidEvent.removeAllPlayers();
+         this.status = Raid.RaidStatus.STOPPED;
+-    }
++        puregero.multipaper.externalserverprotocol.RaidUpdatePacket.broadcastUpdate(this); // MultiPaper
++    }
++
++    // MultiPaper start - update this raid with the state from another server
++    public void multiPaperCopyFrom(Raid other) {
++        this.started = other.started;
++        this.ticksActive = other.ticksActive;
++        this.raidOmenLevel = other.raidOmenLevel;
++        this.groupsSpawned = other.groupsSpawned;
++        this.raidCooldownTicks = other.raidCooldownTicks;
++        this.postRaidTicks = other.postRaidTicks;
++        this.totalHealth = other.totalHealth;
++        this.numGroups = other.numGroups;
++        this.status = other.status;
++        this.center = other.center;
++        this.heroesOfTheVillage.clear();
++        this.heroesOfTheVillage.addAll(other.heroesOfTheVillage);
++        this.updateBossbar();
++    }
++    // MultiPaper end
+ 
+     public void tick(ServerLevel level) {
+         if (!this.isStopped()) {
+             if (this.status == Raid.RaidStatus.ONGOING) {
+                 boolean flag = this.active;
+-                this.active = level.hasChunkAt(this.center);
++                this.active = puregero.multipaper.MultiPaper.isChunkLocal(level.getChunkIfLoaded(this.center)); // MultiPaper - only tick local raids
+                 if (level.getDifficulty() == Difficulty.PEACEFUL) {
+                     org.bukkit.craftbukkit.event.CraftEventFactory.callRaidStopEvent(level, this, org.bukkit.event.raid.RaidStopEvent.Reason.PEACE); // CraftBukkit
+                     this.stop();
+@@ -589,6 +_,7 @@
+         this.updateBossbar();
+         this.setDirty(level);
+         org.bukkit.craftbukkit.event.CraftEventFactory.callRaidSpawnWaveEvent(level, this, java.util.Objects.requireNonNull(this.getLeader(wave)), this.groupRaiderMap.get(wave)); // CraftBukkit
++        puregero.multipaper.externalserverprotocol.RaidUpdatePacket.broadcastUpdate(this); // MultiPaper - sync raid on new wave
+     }
+ 
+     public void joinRaid(ServerLevel level, int wave, Raider raider, @Nullable BlockPos pos, boolean isRecruited) {
+@@ -646,6 +_,14 @@
+                 this.setDirty(level);
+             }
+         }
++
++        // MultiPaper start - remove raider from all waves
++        for (Set<Raider> set2 : this.groupRaiderMap.values()) {
++            if (set2.remove(raider)) {
++                raider.setCurrentRaid(null);
++            }
++        }
++        // MultiPaper end
+     }
+ 
+     private void setDirty(ServerLevel level) {
+@@ -727,12 +_,13 @@
+         }
+ 
+         set.add(raider);
+-        if (isRecruited) {
++        if (isRecruited && raider1 == null) { // MultiPaper - don't count health if the raider is already added
+             this.totalHealth = this.totalHealth + raider.getHealth();
+         }
+ 
+         this.updateBossbar();
+         this.setDirty(level);
++        puregero.multipaper.externalserverprotocol.RaidJoinPacket.broadcastJoin(raider, this); // MultiPaper
+         return true;
+     }
+ 

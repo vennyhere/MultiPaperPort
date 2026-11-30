@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/ai/goal/RandomStrollGoal.java
++++ b/net/minecraft/world/entity/ai/goal/RandomStrollGoal.java
+@@ -49,7 +_,7 @@
+             }
+ 
+             Vec3 position = this.getPosition();
+-            if (position == null) {
++            if (position == null || !((net.minecraft.server.level.ServerLevel) this.mob.level()).isPositionEntityTicking(net.minecraft.core.BlockPos.containing(position))) { // MultiPaper - don't wander into non-ticking chunks
+                 return false;
+             } else {
+                 this.wantedX = position.x;

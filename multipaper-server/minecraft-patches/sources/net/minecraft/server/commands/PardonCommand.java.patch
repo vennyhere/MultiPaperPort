@@ -1,0 +1,11 @@
+--- a/net/minecraft/server/commands/PardonCommand.java
++++ b/net/minecraft/server/commands/PardonCommand.java
+@@ -20,7 +_,7 @@
+             Commands.literal("pardon")
+                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                 .then(
+-                    Commands.argument("targets", GameProfileArgument.gameProfile())
++                    Commands.argument("targets", new puregero.multipaper.BanListGameProfileArgument()) // MultiPaper - also get gameprofiles from the ban list
+                         .suggests(
+                             (commandContext, suggestionsBuilder) -> SharedSuggestionProvider.suggest(
+                                 commandContext.getSource().getServer().getPlayerList().getBans().getUserList(), suggestionsBuilder

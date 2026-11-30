@@ -1,8 +1,8 @@
 # Progress
 
-Overall completion: 12%
+Overall completion: 22%
 Build status: Master PASS / Server FAIL (hook porting in progress, owned classes not yet adapted)
-Feature parity: 0% verified (0/159 upstream patches verified by test; ~40% of hook files hand-ported, uncompiled)
+Feature parity: 0% verified (server hooks for all 150 patches hand-ported; owned classes, API patches and compile pending)
 Tests passed: 0/0
 
 ## Done (2026-11-30)
@@ -30,7 +30,7 @@ Tests passed: 0/0
 - `python tools/hunks_for.py <path-substring>` prints every legacy hunk for a target file.
 
 ## Next steps (resume here)
-1. Port hooks for the files listed in `porting/remaining-targets.txt` (use hunks_for.py per file; append to porting/files-done.txt).
+1. DONE 2026-11-30: all 141 hooked upstream files processed (porting/files-done.txt, 125 patch files saved).
 2. Adapt owned classes (`multipaper-server/src/main/java/puregero`) to 1.21.11 + items in `porting/owned-todo.md`.
 3. `./gradlew :multipaper-server:compileJava`, fix errors; then API patches (legacy api/*.patch -> multipaper-api/paper-patches).
 4. `./gradlew createMojmapPaperclipJar`, copy jars to dist/, set up D:\Serversd\Servers, run tests.

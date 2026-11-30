@@ -1,0 +1,16 @@
+--- a/net/minecraft/server/Main.java
++++ b/net/minecraft/server/Main.java
+@@ -112,6 +_,13 @@
+             org.purpurmc.purpur.PurpurConfig.registerMinecraftDisabledCommands = purpurConfiguration.getBoolean("settings.register-minecraft-disabled-commands"); // Purpur - register disabled minecraft commands
+             // Purpur end - Add toggle for enchant level clamping - load config files early
+ 
++            // MultiPaper start
++            puregero.multipaper.config.MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings"));
++            System.setProperty("multipaper.master-connection.my-name", puregero.multipaper.config.MultiPaperConfiguration.get().masterConnection.myName); // remember this property even after config reloads
++            puregero.multipaper.MultiPaper.getConnection(); // start connection
++            puregero.multipaper.MultiPaperFileSyncer.init();
++            puregero.multipaper.config.MultiPaperConfigurationLoader.init((File) optionSet.valueOf("multipaper-settings")); // reload the config in case it was changed during the sync
++            // MultiPaper end
+             io.papermc.paper.plugin.PluginInitializerManager.load(optionSet); // Paper
+             Bootstrap.bootStrap();
+             Bootstrap.validate();

@@ -1,0 +1,12 @@
+--- a/src/main/java/io/papermc/paper/util/sanitizer/ItemObfuscationSession.java
++++ b/src/main/java/io/papermc/paper/util/sanitizer/ItemObfuscationSession.java
+@@ -43,7 +_,8 @@
+         }
+     }
+ 
+-    public static ItemObfuscationSession start(final ObfuscationLevel level) {
++    public static ItemObfuscationSession start(ObfuscationLevel level) { // MultiPaper - not final
++        if (puregero.multipaper.externalserverprotocol.EntityUpdatePacket.threadsWritingUpdatePackets.contains(Thread.currentThread().getId())) level = ObfuscationLevel.NONE; // MultiPaper - don't sanitize items when we're sending internal packets
+         final ItemObfuscationSession sanitizer = THREAD_LOCAL_SESSION.get();
+         sanitizer.switchContext(new ObfuscationContext(sanitizer, null, null, level));
+         return sanitizer;

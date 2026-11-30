@@ -1,0 +1,52 @@
+--- a/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
++++ b/net/minecraft/world/entity/boss/enderdragon/EnderDragon.java
+@@ -94,14 +_,14 @@
+ 
+     public EnderDragon(EntityType<? extends EnderDragon> type, Level level) {
+         super(EntityType.ENDER_DRAGON, level);
+-        this.head = new EnderDragonPart(this, "head", 1.0F, 1.0F);
+-        this.neck = new EnderDragonPart(this, "neck", 3.0F, 3.0F);
+-        this.body = new EnderDragonPart(this, "body", 5.0F, 3.0F);
+-        this.tail1 = new EnderDragonPart(this, "tail", 2.0F, 2.0F);
+-        this.tail2 = new EnderDragonPart(this, "tail", 2.0F, 2.0F);
+-        this.tail3 = new EnderDragonPart(this, "tail", 2.0F, 2.0F);
+-        this.wing1 = new EnderDragonPart(this, "wing", 4.0F, 2.0F);
+-        this.wing2 = new EnderDragonPart(this, "wing", 4.0F, 2.0F);
++        this.head = new EnderDragonPart(this, "head", 1.0F, 1.0F, "head"); // MultiPaper - unique identifier
++        this.neck = new EnderDragonPart(this, "neck", 3.0F, 3.0F, "neck"); // MultiPaper - unique identifier
++        this.body = new EnderDragonPart(this, "body", 5.0F, 3.0F, "body"); // MultiPaper - unique identifier
++        this.tail1 = new EnderDragonPart(this, "tail", 2.0F, 2.0F, "tail1"); // MultiPaper - unique identifier
++        this.tail2 = new EnderDragonPart(this, "tail", 2.0F, 2.0F, "tail2"); // MultiPaper - unique identifier
++        this.tail3 = new EnderDragonPart(this, "tail", 2.0F, 2.0F, "tail3"); // MultiPaper - unique identifier
++        this.wing1 = new EnderDragonPart(this, "wing", 4.0F, 2.0F, "wing1"); // MultiPaper - unique identifier
++        this.wing2 = new EnderDragonPart(this, "wing", 4.0F, 2.0F, "wing2"); // MultiPaper - unique identifier
+         this.subEntities = new EnderDragonPart[]{this.head, this.neck, this.body, this.tail1, this.tail2, this.tail3, this.wing1, this.wing2};
+         this.setHealth(this.getMaxHealth());
+         this.noPhysics = true;
+@@ -127,7 +_,25 @@
+             }
+         };
+         // Purpur end - Ridables
+-    }
++        // MultiPaper start - reserve consecutive entity ids for the dragon and its 8 parts so they match across servers
++        final int DRAGON_ENTITY_COUNT = 9;
++        this.setId(puregero.multipaper.MultiPaperEntityIdManager.next(DRAGON_ENTITY_COUNT)[0]);
++        this.regenerateUUIDs();
++        // MultiPaper end
++    }
++
++    // MultiPaper start
++    public void regenerateUUIDs() {
++        this.head.regenerateUUID(this, "head", this.getId() + 1);
++        this.neck.regenerateUUID(this, "neck", this.getId() + 2);
++        this.body.regenerateUUID(this, "body", this.getId() + 3);
++        this.tail1.regenerateUUID(this, "tail1", this.getId() + 4);
++        this.tail2.regenerateUUID(this, "tail2", this.getId() + 5);
++        this.tail3.regenerateUUID(this, "tail3", this.getId() + 6);
++        this.wing1.regenerateUUID(this, "wing1", this.getId() + 7);
++        this.wing2.regenerateUUID(this, "wing2", this.getId() + 8);
++    }
++    // MultiPaper end
+ 
+     // Purpur start - Ridables
+     @Override

@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/Leashable.java
++++ b/net/minecraft/world/entity/Leashable.java
+@@ -87,7 +_,7 @@
+         output.storeNullable("leash", Leashable.LeashData.CODEC, leashData);
+     }
+ 
+-    private static <E extends Entity & Leashable> void restoreLeashFromSave(E entity, Leashable.LeashData leashData) {
++    public static <E extends Entity & Leashable> void restoreLeashFromSave(E entity, Leashable.LeashData leashData) { // MultiPaper - make public
+         if (leashData.delayedLeashInfo != null && entity.level() instanceof ServerLevel serverLevel) {
+             Optional<UUID> optional = leashData.delayedLeashInfo.left();
+             Optional<BlockPos> optional1 = leashData.delayedLeashInfo.right();
+@@ -128,7 +_,7 @@
+             entity.setLeashData(null);
+             entity.onLeashRemoved();
+             if (entity.level() instanceof ServerLevel serverLevel) {
+-                if (dropItem) {
++                if (dropItem && puregero.multipaper.MultiPaper.isChunkLocal(serverLevel.getChunkIfLoaded(entity.blockPosition()))) { // MultiPaper - only drop leads on the local server
+                     entity.forceDrops = true; // CraftBukkit
+                     entity.spawnAtLocation(serverLevel, Items.LEAD);
+                     entity.forceDrops = false; // CraftBukkit

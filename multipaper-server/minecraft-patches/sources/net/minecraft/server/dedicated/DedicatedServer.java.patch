@@ -1,5 +1,21 @@
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -319,6 +_,7 @@
+             this.setPort(properties.serverPort);
+         }
+         bindAddress = new java.net.InetSocketAddress(inetAddress, this.getPort());
++        puregero.multipaper.MultiPaper.setPort(this.getPort()); // MultiPaper
+         }
+         // Paper end - Unix domain socket support
+ 
+@@ -360,6 +_,7 @@
+         // Purpur end - UPnP Port Forwarding
+ 
+         // CraftBukkit start
++        puregero.multipaper.MultiPaper.onStart(bindAddress); // MultiPaper
+         this.server.loadPlugins();
+         this.server.enablePlugins(org.bukkit.plugin.PluginLoadOrder.STARTUP);
+         // CraftBukkit end
 @@ -465,6 +_,7 @@
      @Override
      public void setUsingWhitelist(boolean usingWhitelist) {

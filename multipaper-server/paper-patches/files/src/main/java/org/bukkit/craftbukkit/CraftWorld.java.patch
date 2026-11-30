@@ -1,0 +1,29 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -392,6 +_,18 @@
+         return this.getChunkAt(block.getX() >> 4, block.getZ() >> 4);
+     }
+ 
++    // MultiPaper start
++    @Override
++    public boolean isChunkExternal(int x, int z) {
++        return puregero.multipaper.MultiPaper.isChunkExternal(this.world.getChunkIfLoaded(x, z));
++    }
++
++    @Override
++    public boolean isChunkLocal(int x, int z) {
++        return puregero.multipaper.MultiPaper.isChunkLocal(this.world.getChunkIfLoaded(x, z));
++    }
++    // MultiPaper end
++
+     @Override
+     public boolean isChunkLoaded(int x, int z) {
+         return this.world.getChunkSource().isChunkLoaded(x, z);
+@@ -809,6 +_,7 @@
+         }
+ 
+         this.world.setDayTime(this.world.getDayTime() + event.getSkipAmount());
++        puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.TimeUpdatePacket(this.world, true)); // MultiPaper
+ 
+         // Forces the client to update to the new time immediately
+         for (Player p : this.getPlayers()) {

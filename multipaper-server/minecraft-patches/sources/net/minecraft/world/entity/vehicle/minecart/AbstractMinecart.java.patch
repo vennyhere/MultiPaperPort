@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
++++ b/net/minecraft/world/entity/vehicle/minecart/AbstractMinecart.java
+@@ -335,7 +_,21 @@
+         }
+ 
+         this.firstTick = false;
+-    }
++
++        this.getPushedByExternalPlayers(); // MultiPaper
++    }
++
++    // MultiPaper start - external players aren't ticked here, so let them push minecarts
++    public void getPushedByExternalPlayers() {
++        java.util.List<Entity> list = this.level().getEntities(this, this.getBoundingBox(), net.minecraft.world.entity.EntitySelector.pushableBy(this));
++
++        for (Entity entity : list) {
++            if (puregero.multipaper.MultiPaper.isExternalPlayer(entity)) {
++                this.push(entity);
++            }
++        }
++    }
++    // MultiPaper end
+ 
+     public boolean isFirstTick() {
+         return this.firstTick;

@@ -35,3 +35,17 @@ $env:JAVA_HOME="C:\Program Files\Eclipse Adoptium\jdk-21.0.10.7-hotspot"
   RegionizedPlayerChunkLoader, MoonriseRegionFileIO replace the old io.papermc.paper.chunk.system.* classes.
 - SnakeYAML 2.x: `new SafeConstructor(new LoaderOptions())`.
 - Netty 4.2 in Master/protocol.
+
+## Upstream hunks intentionally not ported (with reason)
+- 0001 decompile fixes: not needed, 1.21.11 sources compile.
+- 0005 keepSpawnLoaded=false: spawn chunks no longer exist in 1.21.9+.
+- 0044 conduit target UUID: vanilla now stores an EntityReference (UUID) itself.
+- 0036 horse armour equip sound on load: vanilla loads equipment without onEquipItem now.
+- 0070 dispenser debug log: hardcoded coordinates for one upstream test world (debug-only).
+- 0096 spawner-state only when spawning: perf-only; Paper's 1.21.11 spawning code needs the state for
+  category filtering every tick, skipping it would risk NPEs. Revisit after tests.
+- 0100 timings for inactive tracker: Paper removed Timings.
+- 0139 anvil enchant order dupe: enchantments are an unordered data component now (no NBT order desync).
+- Paper LOCALE_ATTRIBUTE guard in ServerPlayer (0027): attribute is no longer set from ServerPlayer.
+- 0016 RegionFile.hasChunk/close hacks and ChunkMap "chunk status from disk": no local RegionFile objects
+  are created any more because RegionFileStorage (moonrise$ read/write + read/write) redirects to the master.

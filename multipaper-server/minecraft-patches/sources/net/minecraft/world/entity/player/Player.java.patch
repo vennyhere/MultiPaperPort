@@ -1,0 +1,55 @@
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -316,16 +_,9 @@
+             this.setPos(d, this.getY(), d1);
+         }
+ 
+-        this.attackStrengthTicker++;
++        this.tickAttackStrength(); // MultiPaper
+         this.itemSwapTicker++;
+-        ItemStack mainHandItem = this.getMainHandItem();
+-        if (!ItemStack.matches(this.lastItemInMainHand, mainHandItem)) {
+-            if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItem)) {
+-                this.resetAttackStrengthTicker(); // Paper - diff on change (detectEquipmentUpdates override)
+-            }
+-
+-            this.lastItemInMainHand = mainHandItem.copy();
+-        }
++        this.tickAttackStrengthAfter(); // MultiPaper
+ 
+         if (!this.isEyeInFluid(FluidTags.WATER) && this.isEquipped(Items.TURTLE_HELMET)) {
+             this.turtleHelmetTick();
+@@ -574,7 +_,25 @@
+     public void removeEntitiesOnShoulder() {
+     }
+ 
++    // MultiPaper start - split so the attack strength of external players can be ticked separately
++    public void tickAttackStrength() {
++        this.attackStrengthTicker++;
++    }
++
++    public void tickAttackStrengthAfter() {
++        ItemStack mainHandItem = this.getMainHandItem();
++        if (this.lastItemInMainHand != mainHandItem && !ItemStack.matches(this.lastItemInMainHand, mainHandItem)) { // MultiPaper - don't compare items if they're the same item
++            if (!ItemStack.isSameItem(this.lastItemInMainHand, mainHandItem)) {
++                this.resetAttackStrengthTicker(); // Paper - diff on change (detectEquipmentUpdates override)
++            }
++
++            this.lastItemInMainHand = mainHandItem; // MultiPaper - don't compare items if they're the same item
++        }
++    }
++    // MultiPaper end
++
+     private void touch(Entity entity) {
++        if (puregero.multipaper.MultiPaperEntityInteractHandler.touchEntity(this, entity)) return; // MultiPaper
+         entity.playerTouch(this);
+     }
+ 
+@@ -2032,6 +_,7 @@
+     }
+ 
+     public void resetAttackStrengthTicker() {
++        puregero.multipaper.externalserverprotocol.PlayerResetAttackStrengthPacket.broadcastResetAttackStrength(this); // MultiPaper
+         this.attackStrengthTicker = 0;
+         this.itemSwapTicker = 0;
+     }

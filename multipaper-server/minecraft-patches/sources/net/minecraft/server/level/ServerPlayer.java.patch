@@ -42,11 +42,12 @@
          this.server = server;
          this.textFilter = server.createTextFilterForPlayer(this);
          this.gameMode = server.createGameModeForPlayer(this);
-@@ -484,6 +_,7 @@
+@@ -484,6 +_,8 @@
          this.bukkitPickUpLoot = true;
          this.maxHealthCache = this.getMaxHealth();
          // CraftBukkit end
 +        this.getEnderChestInventory().addListener(new puregero.multipaper.MultiPaperEnderChestHandler(this)); // MultiPaper
++        this.getFoodData().multiPaperPlayer = this; // MultiPaper - sync hunger
      }
  
      @Override

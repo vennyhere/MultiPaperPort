@@ -1,0 +1,18 @@
+--- a/net/minecraft/server/players/IpBanList.java
++++ b/net/minecraft/server/players/IpBanList.java
+@@ -49,6 +_,7 @@
+             if (entry.getUser() != null) {
+                 this.notificationService.ipBanned(entry);
+             }
++            puregero.multipaper.externalserverprotocol.BanIpPacket.broadcast(entry.getUser(), entry.getCreated(), entry.getExpires(), entry.getReason(), entry.getSource()); // MultiPaper
+ 
+             return true;
+         } else {
+@@ -60,6 +_,7 @@
+     public boolean remove(String user) {
+         if (super.remove(user)) {
+             this.notificationService.ipUnbanned(user);
++            puregero.multipaper.externalserverprotocol.PardonIpPacket.broadcast(user); // MultiPaper
+             return true;
+         } else {
+             return false;

@@ -1,0 +1,18 @@
+--- a/net/minecraft/world/level/storage/PrimaryLevelData.java
++++ b/net/minecraft/world/level/storage/PrimaryLevelData.java
+@@ -383,6 +_,7 @@
+         }
+         // CraftBukkit end
+         this.thundering = thundering;
++        puregero.multipaper.MultiPaperRainHandler.onWeatherChange(this, this.getLevelName()); // MultiPaper
+     }
+ 
+     @Override
+@@ -423,6 +_,7 @@
+         }
+         // CraftBukkit end
+         this.raining = isRaining;
++        puregero.multipaper.MultiPaperRainHandler.onWeatherChange(this, this.getLevelName()); // MultiPaper
+     }
+ 
+     @Override

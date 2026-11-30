@@ -1,0 +1,32 @@
+--- a/src/main/java/org/bukkit/craftbukkit/util/WorldUUID.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/WorldUUID.java
+@@ -18,6 +_,29 @@
+     }
+ 
+     public static UUID getOrCreate(File worldDir) {
++        // MultiPaper start - the world uuid is stored on the master so it's the same on every server
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            try (DataInputStream dis = puregero.multipaper.MultiPaper.readUid(worldDir.getAbsoluteFile().getName())) {
++                if (dis != null) {
++                    return new UUID(dis.readLong(), dis.readLong());
++                }
++            } catch (IOException ex) {
++                LOGGER.warn("Failed to read {}'s uid.dat from the master, generating new random UUID", worldDir.getName(), ex);
++            }
++
++            UUID uuid = UUID.randomUUID();
++            try {
++                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
++                DataOutputStream dos = new DataOutputStream(baos);
++                dos.writeLong(uuid.getMostSignificantBits());
++                dos.writeLong(uuid.getLeastSignificantBits());
++                puregero.multipaper.MultiPaper.writeUid(worldDir.getAbsoluteFile().getName(), baos.toByteArray());
++            } catch (IOException ex) {
++                LOGGER.warn("Failed to write {}'s uid.dat to the master", worldDir.getName(), ex);
++            }
++            return uuid;
++        }
++        // MultiPaper end
+         File fileId = new File(worldDir, "uid.dat");
+         if (fileId.exists()) {
+             try (DataInputStream inputStream = new DataInputStream(new FileInputStream(fileId))) {

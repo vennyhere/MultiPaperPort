@@ -1,0 +1,27 @@
+--- a/src/main/java/io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode.java
++++ b/src/main/java/io/papermc/paper/command/brigadier/bukkit/BukkitCommandNode.java
+@@ -105,6 +_,8 @@
+ 
+             List<String> results = null;
+             Location pos = context.getSource().getLocation();
++            final boolean multiPaperWasInTabCompletion = org.bukkit.craftbukkit.CraftServer.MULTIPAPER_IN_TAB_COMPLETION.get(); // MultiPaper
++            org.bukkit.craftbukkit.CraftServer.MULTIPAPER_IN_TAB_COMPLETION.set(Boolean.TRUE); // MultiPaper - plugins tab completing player names want all players
+             try {
+                 results = this.command.tabComplete(sender, this.literal, args, pos.clone());
+             } catch (CommandException ex) {
+@@ -112,6 +_,7 @@
+                 Bukkit.getServer().getLogger().log(Level.SEVERE, "Exception when " + sender.getName() + " attempted to tab complete " + builder.getRemaining(), ex);
+             }
+ 
++            try { // MultiPaper
+             if (sender instanceof final Player player) {
+                 TabCompleteEvent tabEvent = new org.bukkit.event.server.TabCompleteEvent(player, builder.getInput(), results != null ? results : new ArrayList<>(), true, pos); // Paper - AsyncTabCompleteEvent
+                 if (!tabEvent.callEvent()) {
+@@ -120,6 +_,7 @@
+                     results = tabEvent.getCompletions();
+                 }
+             }
++            } finally { org.bukkit.craftbukkit.CraftServer.MULTIPAPER_IN_TAB_COMPLETION.set(multiPaperWasInTabCompletion); } // MultiPaper
+             // Paper end
+             if (results == null) {
+                 return builder.buildFuture();

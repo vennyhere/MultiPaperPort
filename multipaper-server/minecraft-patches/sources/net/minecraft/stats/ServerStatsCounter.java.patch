@@ -1,0 +1,50 @@
+--- a/net/minecraft/stats/ServerStatsCounter.java
++++ b/net/minecraft/stats/ServerStatsCounter.java
+@@ -65,8 +_,20 @@
+ 
+     public ServerStatsCounter(MinecraftServer server, Path file) {
+         this.file = file;
+-        if (Files.isRegularFile(file)) {
+-            try (Reader bufferedReader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
++        // MultiPaper start - stats are stored on the master
++        String multiPaperJson = null;
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            final String uuid = file.getFileName().toString().split("\\.")[0];
++            try {
++                multiPaperJson = puregero.multipaper.ExternalPlayer.loadedStats.remove(java.util.UUID.fromString(uuid));
++            } catch (IllegalArgumentException e) {
++                LOGGER.warn("Invalid UUID was passed, possibly a plugin doing weird stuff, you can safely ignore this if you are using such plugins: {}", e.getMessage());
++            }
++            if (multiPaperJson == null) multiPaperJson = puregero.multipaper.MultiPaper.readStats(this.multiPaperWorldName(), uuid);
++        }
++        if ((multiPaperJson != null && !multiPaperJson.isEmpty()) || (!puregero.multipaper.MultiPaper.useMasterRegionStorage() && Files.isRegularFile(file))) {
++            try (Reader bufferedReader = multiPaperJson != null && !multiPaperJson.isEmpty() ? new java.io.StringReader(multiPaperJson) : Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
++        // MultiPaper end
+                 JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
+                 this.parse(server.getFixerUpper(), jsonElement);
+             } catch (IOException var8) {
+@@ -88,8 +_,24 @@
+         // Paper end - Moved after stat fetching for player state file
+     }
+ 
++    // MultiPaper start
++    private String multiPaperWorldName() {
++        return this.file.toAbsolutePath().getParent().getParent().getFileName().toString();
++    }
++
++    public String toJsonString() {
++        return GSON.toJson(this.toJson());
++    }
++    // MultiPaper end
++
+     public void save() {
+         if (org.spigotmc.SpigotConfig.disableStatSaving) return; // Spigot
++        // MultiPaper start - stats are stored on the master
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            puregero.multipaper.MultiPaper.writeStats(this.multiPaperWorldName(), this.file.getFileName().toString().split("\\.")[0], this.toJsonString());
++            return;
++        }
++        // MultiPaper end
+         try {
+             FileUtil.createDirectoriesSafe(this.file.getParent());
+ 

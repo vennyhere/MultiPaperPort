@@ -1,0 +1,31 @@
+--- a/net/minecraft/world/entity/LightningBolt.java
++++ b/net/minecraft/world/entity/LightningBolt.java
+@@ -261,10 +_,28 @@
+ 
+     @Override
+     protected void readAdditionalSaveData(ValueInput input) {
++        // MultiPaper start - save lightning bolt data
++        this.visualOnly = input.getBooleanOr("VisualOnly", false);
++        this.seed = input.getLongOr("Seed", this.seed);
++        this.flashes = input.getIntOr("Flashes", this.flashes);
++        this.life = input.getIntOr("Life", this.life);
++        this.setSilent(input.getBooleanOr("IsSilent", this.isSilent()));
++        input.read("Cause", net.minecraft.core.UUIDUtil.CODEC).ifPresent(uuid -> {
++            if (this.level() instanceof ServerLevel serverLevel) this.cause = serverLevel.getServer().getPlayerList().getPlayer(uuid);
++        });
++        // MultiPaper end
+     }
+ 
+     @Override
+     protected void addAdditionalSaveData(ValueOutput output) {
++        // MultiPaper start - save lightning bolt data
++        output.putBoolean("VisualOnly", this.visualOnly);
++        output.putLong("Seed", this.seed);
++        output.putInt("Flashes", this.flashes);
++        output.putInt("Life", this.life);
++        output.putBoolean("IsSilent", this.isSilent());
++        if (this.cause != null) output.store("Cause", net.minecraft.core.UUIDUtil.CODEC, this.cause.getUUID());
++        // MultiPaper end
+     }
+ 
+     public int getBlocksSetOnFire() {

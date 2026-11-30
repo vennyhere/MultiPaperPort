@@ -1,0 +1,43 @@
+--- a/net/minecraft/world/level/storage/DimensionDataStorage.java
++++ b/net/minecraft/world/level/storage/DimensionDataStorage.java
+@@ -78,8 +_,9 @@
+     private <T extends SavedData> @Nullable T readSavedData(SavedDataType<T> type) {
+         try {
+             Path dataFile = this.getDataFile(type.id());
+-            if (Files.exists(dataFile)) {
++            if (puregero.multipaper.MultiPaper.useMasterRegionStorage() || Files.exists(dataFile)) { // MultiPaper - data files are stored on the master
+                 CompoundTag tagFromDisk = this.readTagFromDisk(type.id(), type.dataFixType(), SharedConstants.getCurrentVersion().dataVersion().version());
++                if (!tagFromDisk.contains("data")) return null; // MultiPaper - no data on the master
+                 RegistryOps<Tag> registryOps = this.registries.createSerializationContext(NbtOps.INSTANCE);
+                 return type.codec()
+                     .parse(registryOps, tagFromDisk.get("data"))
+@@ -99,9 +_,15 @@
+     }
+ 
+     public CompoundTag readTagFromDisk(String filename, DataFixTypes dataFixType, int version) throws IOException {
++        // MultiPaper start - data files are stored on the master
++        final byte[] multiPaperData = puregero.multipaper.MultiPaper.useMasterRegionStorage() ? puregero.multipaper.MultiPaper.readData(this.getDataFile(filename).toString()) : null;
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage() && (multiPaperData == null || multiPaperData.length == 0)) {
++            return new CompoundTag();
++        }
++        // MultiPaper end
+         CompoundTag var8;
+         try (
+-            InputStream inputStream = Files.newInputStream(this.getDataFile(filename));
++            InputStream inputStream = multiPaperData != null ? new java.io.ByteArrayInputStream(multiPaperData) : Files.newInputStream(this.getDataFile(filename)); // MultiPaper
+             PushbackInputStream pushbackInputStream = new PushbackInputStream(new FastBufferedInputStream(inputStream), 2);
+         ) {
+             CompoundTag compressed;
+@@ -198,6 +_,12 @@
+         Path dataFile = this.getDataFile(type.id());
+ 
+         try {
++            // MultiPaper start - data files are stored on the master
++            if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++                puregero.multipaper.MultiPaper.writeData(dataFile.toString(), tag);
++                return;
++            }
++            // MultiPaper end
+             NbtIo.writeCompressed(tag, dataFile);
+         } catch (IOException var5) {
+             LOGGER.error("Could not save data to {}", dataFile.getFileName(), var5);

@@ -1,0 +1,10 @@
+--- a/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
++++ b/src/main/java/io/papermc/paper/adventure/ChatProcessor.java
+@@ -205,6 +_,7 @@
+         } else {
+             outgoingChat.sendOriginal(player, viewers, chatType);
+         }
++        puregero.multipaper.externalserverprotocol.AddPendingMessagePacket.flush(); // MultiPaper
+     }
+ 
+     interface OutgoingChat {

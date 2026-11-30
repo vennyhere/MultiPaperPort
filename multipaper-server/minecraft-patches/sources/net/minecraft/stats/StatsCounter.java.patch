@@ -1,0 +1,10 @@
+--- a/net/minecraft/stats/StatsCounter.java
++++ b/net/minecraft/stats/StatsCounter.java
+@@ -20,6 +_,7 @@
+             return;
+         }
+         // CraftBukkit end
++        puregero.multipaper.MultiPaperStatHandler.onStatIncrease(player, stat, amount); // MultiPaper
+         this.setValue(player, stat, i);
+     }
+ 

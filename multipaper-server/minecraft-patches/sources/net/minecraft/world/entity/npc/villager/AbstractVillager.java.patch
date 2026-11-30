@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
++++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
+@@ -114,6 +_,7 @@
+     public MerchantOffers getOffers() {
+         if (this.level() instanceof ServerLevel serverLevel) {
+             if (this.offers == null) {
++                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) return new MerchantOffers(); // MultiPaper - don't calculate trade offers async
+                 this.offers = new MerchantOffers();
+                 this.updateTrades(serverLevel);
+             }

@@ -1,0 +1,70 @@
+--- a/net/minecraft/world/entity/raid/Raids.java
++++ b/net/minecraft/world/entity/raid/Raids.java
+@@ -71,6 +_,24 @@
+         return this.raidMap.get(id);
+     }
+ 
++    // MultiPaper start - Don't overlap multiple raids on the same chunk
++    public java.util.Optional<Raid> getActiveRaid(ChunkPos chunkPos) {
++        for (Raid raid : this.raidMap.values()) {
++            if (!raid.isStopped() && ChunkPos.asLong(raid.getCenter()) == chunkPos.toLong()) {
++                return java.util.Optional.of(raid);
++            }
++        }
++        return java.util.Optional.empty();
++    }
++
++    public int multiPaperGetId(Raid raid) {
++        for (Entry<Raid> entry : this.raidMap.int2ObjectEntrySet()) {
++            if (entry.getValue() == raid) return entry.getIntKey();
++        }
++        return raid.idOrNegativeOne;
++    }
++    // MultiPaper end
++
+     public OptionalInt getId(Raid raid) {
+         for (Entry<Raid> entry : this.raidMap.int2ObjectEntrySet()) {
+             if (entry.getValue() == raid) {
+@@ -163,8 +_,10 @@
+                     }if (serverLevel.purpurConfig.raidCooldownSeconds != 0) playerCooldowns.put(player.getUUID(), serverLevel.purpurConfig.raidCooldownSeconds); // Purpur - Raid cooldown setting
+ 
+                     if (!raid.isStarted() && !this.raidMap.containsValue(raid)) {
+-                        this.raidMap.put(this.getUniqueId(), raid);
+-                        raid.idOrNegativeOne = this.nextId; // Paper - expose id of raids while method is kept around as deprecated for removal
++                        final int multiPaperId = this.getUniqueId(); // MultiPaper
++                        this.raidMap.put(multiPaperId, raid);
++                        raid.idOrNegativeOne = multiPaperId; // Paper - expose id of raids while method is kept around as deprecated for removal // MultiPaper - random ids
++                        puregero.multipaper.externalserverprotocol.RaidUpdatePacket.broadcastUpdate(raid); // MultiPaper
+                     }
+                     // CraftBukkit end
+                     raid.absorbRaidOmen(player);
+@@ -177,6 +_,12 @@
+     }
+ 
+     private Raid getOrCreateRaid(ServerLevel level, BlockPos pos) {
++        // MultiPaper start - Don't overlap multiple raids on the same chunk
++        java.util.Optional<Raid> optionalRaid = this.getActiveRaid(new ChunkPos(pos));
++        if (optionalRaid.isPresent()) {
++            return optionalRaid.get();
++        }
++        // MultiPaper end
+         Raid raidAt = level.getRaidAt(pos);
+         return raidAt != null ? raidAt : new Raid(pos, level.getDifficulty());
+     }
+@@ -186,6 +_,7 @@
+     }
+ 
+     private int getUniqueId() {
++        if (true) { int id; do { id = java.util.concurrent.ThreadLocalRandom.current().nextInt(); } while (id == 0 || id == -1 || this.raidMap.containsKey(id)); return id; } // MultiPaper - random ids so they don't need syncing across servers
+         return ++this.nextId;
+     }
+ 
+@@ -195,7 +_,7 @@
+ 
+         for (Raid raid1 : this.raidMap.values()) {
+             double d1 = raid1.getCenter().distSqr(pos);
+-            if (raid1.isActive() && d1 < d) {
++            if (!raid1.isStopped() && d1 < d) { // MultiPaper - use !isStopped() instead of isActive()
+                 raid = raid1;
+                 d = d1;
+             }

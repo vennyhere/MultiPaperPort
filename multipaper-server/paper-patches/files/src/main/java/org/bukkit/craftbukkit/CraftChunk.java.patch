@@ -1,0 +1,21 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftChunk.java
+@@ -201,6 +_,18 @@
+         return this.getWorld().unloadChunk(this.getX(), this.getZ(), save);
+     }
+ 
++    // MultiPaper start
++    @Override
++    public boolean isExternalChunk() {
++        return puregero.multipaper.MultiPaper.isChunkExternal(this);
++    }
++
++    @Override
++    public boolean isLocalChunk() {
++        return puregero.multipaper.MultiPaper.isChunkLocal(this);
++    }
++    // MultiPaper end
++
+     @Override
+     public boolean isForceLoaded() {
+         return this.getWorld().isChunkForceLoaded(this.getX(), this.getZ());

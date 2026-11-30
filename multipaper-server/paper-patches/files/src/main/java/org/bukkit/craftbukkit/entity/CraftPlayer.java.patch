@@ -1,0 +1,143 @@
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -233,6 +_,8 @@
+     private long firstPlayed = 0;
+     private long lastPlayed = 0;
+     private boolean hasPlayedBefore = false;
++    public final java.util.concurrent.ConcurrentHashMap<String, String> data = new java.util.concurrent.ConcurrentHashMap<>(); // MultiPaper
++    public final java.util.concurrent.ConcurrentHashMap<String, String> persistentData = new java.util.concurrent.ConcurrentHashMap<>(); // MultiPaper
+     private final ConversationTracker conversationTracker = new ConversationTracker();
+     private final Map<UUID, Set<WeakReference<Plugin>>> invertedVisibilityEntities = new HashMap<>();
+     private final Set<UUID> unlistedEntities = new HashSet<>(); // Paper - Add Listing API for Player
+@@ -369,6 +_,18 @@
+         if (getHandle().connection == null) return null;
+         return getHandle().connection.connection.virtualHost;
+     }
++
++    // MultiPaper start - players are always ticked on their own server
++    @Override
++    public boolean isInExternalChunk() {
++        return false;
++    }
++
++    @Override
++    public boolean isInLocalChunk() {
++        return false;
++    }
++    // MultiPaper end
+     // Paper end
+ 
+     @Override
+@@ -558,7 +_,7 @@
+             if (player.getBukkitEntity().canSee(this)) {
+                 player.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, getHandle()));
+             }
+-        }
++        }    puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getHandle(), new puregero.multipaper.externalserverprotocol.PlayerListNameUpdatePacket(this.getHandle())); // MultiPaper
+     }
+     @Override
+     public net.kyori.adventure.text.Component playerListName() {
+@@ -594,7 +_,7 @@
+             if (player.getBukkitEntity().canSee(this)) {
+                 player.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, this.getHandle()));
+             }
+-        }
++        }    puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getHandle(), new puregero.multipaper.externalserverprotocol.PlayerListNameUpdatePacket(this.getHandle())); // MultiPaper
+     }
+ 
+     @Override
+@@ -1424,6 +_,7 @@
+ 
+     @Override
+     public void saveData() {
++        if (puregero.multipaper.MultiPaper.isExternalPlayer(this.getHandle())) return; // MultiPaper
+         this.server.getHandle().playerIo.save(this.getHandle());
+     }
+ 
+@@ -1494,6 +_,59 @@
+     }
+ 
+     @Override
++    // MultiPaper start
++    @Override
++    public boolean isExternalPlayer() {
++        return puregero.multipaper.MultiPaper.isExternalPlayer(this);
++    }
++
++    @Override
++    public boolean isLocalPlayer() {
++        return puregero.multipaper.MultiPaper.isRealPlayer(this);
++    }
++
++    @Override
++    public String getData(String key) {
++        return this.data.get(key);
++    }
++
++    @Override
++    public void setData(String key, String value) {
++        if (value != null) {
++            this.data.put(key, value);
++        } else {
++            this.data.remove(key);
++        }
++        puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getHandle(), new puregero.multipaper.externalserverprotocol.PlayerDataUpdatePacket(this, false, key, value));
++    }
++
++    @Override
++    public String getPersistentData(String key) {
++        return this.persistentData.get(key);
++    }
++
++    @Override
++    public void setPersistentData(String key, String value) {
++        if (value != null) {
++            this.persistentData.put(key, value);
++        } else {
++            this.persistentData.remove(key);
++        }
++        puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getHandle(), new puregero.multipaper.externalserverprotocol.PlayerDataUpdatePacket(this, true, key, value));
++    }
++
++    @Override
++    public void chatOnOtherServers(String msg) {
++        puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getHandle(), new puregero.multipaper.externalserverprotocol.PlayerSayChatPacket(this.getHandle(), msg));
++    }
++
++    @Override
++    public String getExternalServerName() {
++        return this.getHandle() instanceof puregero.multipaper.ExternalPlayer externalPlayer ? externalPlayer.externalServerConnection.externalServer.getName() : null;
++    }
++    // MultiPaper end
++
++    @Override
+     public Location getBedLocation() {
+         Preconditions.checkState(this.isSleeping(), "Not sleeping");
+ 
+@@ -2238,6 +_,13 @@
+             handle.expToDrop = data.getIntOr("expToDrop", 0);
+             handle.keepLevel = data.getBooleanOr("keepLevel", false);
+         });
++        // MultiPaper start - store persistent data
++        input.read("MultiPaperPersistentData", net.minecraft.nbt.CompoundTag.CODEC).ifPresent(tag -> {
++            for (String key : tag.keySet()) {
++                tag.getString(key).ifPresent(value -> this.persistentData.put(key, value));
++            }
++        });
++        // MultiPaper end
+     }
+ 
+     public void setExtraData(ValueOutput output) {
+@@ -2259,6 +_,12 @@
+         paper.putLong("LastLogin", handle.loginTime);
+         paper.putLong("LastSeen", System.currentTimeMillis());
+         // Paper end
++
++        // MultiPaper start - store persistent data
++        net.minecraft.nbt.CompoundTag multipaperPersistentData = new net.minecraft.nbt.CompoundTag();
++        this.persistentData.forEach(multipaperPersistentData::putString);
++        output.store("MultiPaperPersistentData", net.minecraft.nbt.CompoundTag.CODEC, multipaperPersistentData);
++        // MultiPaper end
+     }
+ 
+     @Override

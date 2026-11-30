@@ -1,0 +1,31 @@
+--- a/net/minecraft/server/players/StoredUserList.java
++++ b/net/minecraft/server/players/StoredUserList.java
+@@ -127,14 +_,26 @@
+         JsonArray jsonArray = new JsonArray();
+         this.map.values().stream().map(storedEntry -> Util.make(new JsonObject(), storedEntry::serialize)).forEach(jsonArray::add);
+ 
++        // MultiPaper start - json lists are stored on the master
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            puregero.multipaper.MultiPaper.writeJson(this.file.getName(), GSON.toJson(jsonArray));
++            return;
++        }
++        // MultiPaper end
+         try (BufferedWriter writer = Files.newWriter(this.file, StandardCharsets.UTF_8)) {
+             GSON.toJson(jsonArray, GSON.newJsonWriter(writer));
+         }
+     }
+ 
+     public void load() throws IOException {
+-        if (this.file.exists()) {
+-            try (BufferedReader reader = Files.newReader(this.file, StandardCharsets.UTF_8)) {
++        // MultiPaper start - json lists are stored on the master
++        final String multiPaperJson = puregero.multipaper.MultiPaper.useMasterRegionStorage() ? puregero.multipaper.MultiPaper.readJson(this.file.getName()) : null;
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage() && (multiPaperJson == null || multiPaperJson.isEmpty())) {
++            return;
++        }
++        // MultiPaper end
++        if (multiPaperJson != null || this.file.exists()) { // MultiPaper
++            try (java.io.Reader reader = multiPaperJson != null ? new java.io.StringReader(multiPaperJson) : Files.newReader(this.file, StandardCharsets.UTF_8)) { // MultiPaper
+                 this.map.clear();
+                 JsonArray jsonArray = GSON.fromJson(reader, JsonArray.class);
+                 if (jsonArray == null) {

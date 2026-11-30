@@ -1,0 +1,61 @@
+--- a/net/minecraft/server/PlayerAdvancements.java
++++ b/net/minecraft/server/PlayerAdvancements.java
+@@ -109,9 +_,26 @@
+         }
+     }
+ 
++    // MultiPaper start - advancements are stored on the master
++    private String multiPaperWorldName() {
++        return this.playerSavePath.toAbsolutePath().getParent().getParent().getFileName().toString();
++    }
++
++    public JsonElement generateJson() {
++        return this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
++    }
++    // MultiPaper end
++
+     private void load(ServerAdvancementManager manager) {
+-        if (Files.isRegularFile(this.playerSavePath)) {
+-            try (Reader bufferedReader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
++        // MultiPaper start - advancements are stored on the master
++        String multiPaperJson = null;
++        if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++            multiPaperJson = puregero.multipaper.ExternalPlayer.loadedAdvancements.remove(this.player.getUUID());
++            if (multiPaperJson == null) multiPaperJson = puregero.multipaper.MultiPaper.readAdvancements(this.multiPaperWorldName(), this.player.getStringUUID());
++        }
++        if ((multiPaperJson != null && !multiPaperJson.isEmpty()) || (!puregero.multipaper.MultiPaper.useMasterRegionStorage() && Files.isRegularFile(this.playerSavePath))) {
++            try (Reader bufferedReader = multiPaperJson != null && !multiPaperJson.isEmpty() ? new java.io.StringReader(multiPaperJson) : Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
++        // MultiPaper end
+                 JsonElement jsonElement = StrictJsonParser.parse(bufferedReader);
+                 PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
+                 this.applyFrom(manager, data);
+@@ -128,9 +_,15 @@
+ 
+     public void save() {
+         if (org.spigotmc.SpigotConfig.disableAdvancementSaving) return; // Spigot
+-        JsonElement jsonElement = this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
++        JsonElement jsonElement = this.generateJson(); // MultiPaper
+ 
+         try {
++            // MultiPaper start - advancements are stored on the master
++            if (puregero.multipaper.MultiPaper.useMasterRegionStorage()) {
++                puregero.multipaper.MultiPaper.writeAdvancements(this.multiPaperWorldName(), this.player.getStringUUID(), GSON.toJson(jsonElement));
++                return;
++            }
++            // MultiPaper end
+             FileUtil.createDirectoriesSafe(this.playerSavePath.getParent());
+ 
+             try (Writer bufferedWriter = Files.newBufferedWriter(this.playerSavePath, StandardCharsets.UTF_8)) {
+@@ -177,10 +_,11 @@
+                 return false;
+             }
+             // Paper end - Add PlayerAdvancementCriterionGrantEvent
++            puregero.multipaper.externalserverprotocol.AdvancementGrantProgressPacket.onAdvancementGrantProgress(this.player, advancement, criterionKey); // MultiPaper
+             this.unregisterListeners(advancement);
+             this.progressChanged.add(advancement);
+             flag = true;
+-            if (!isDone && orStartProgress.isDone()) {
++            if (!isDone && orStartProgress.isDone() && puregero.multipaper.MultiPaper.isRealPlayer(this.player)) { // MultiPaper - only broadcast advancement message for our players
+                 // Paper start - Add Adventure message to PlayerAdvancementDoneEvent
+                 final net.kyori.adventure.text.Component message = advancement.value().display().flatMap(info -> {
+                     return java.util.Optional.ofNullable(

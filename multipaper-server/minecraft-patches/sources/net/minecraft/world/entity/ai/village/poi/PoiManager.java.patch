@@ -1,0 +1,56 @@
+--- a/net/minecraft/world/entity/ai/village/poi/PoiManager.java
++++ b/net/minecraft/world/entity/ai/village/poi/PoiManager.java
+@@ -103,7 +_,7 @@
+     }
+ 
+     @Override
+-    protected PoiSection getOrCreate(final long pos) {
++    public PoiSection getOrCreate(final long pos) { // MultiPaper - make public
+         final int chunkX = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionX(pos);
+         final int chunkY = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionY(pos);
+         final int chunkZ = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionZ(pos);
+@@ -195,11 +_,14 @@
+     }
+ 
+     public @Nullable PoiRecord add(BlockPos pos, Holder<PoiType> type) {
+-        return this.getOrCreate(SectionPos.asLong(pos)).add(pos, type);
++        final PoiRecord record = this.getOrCreate(SectionPos.asLong(pos)).add(pos, type); // MultiPaper
++        puregero.multipaper.externalserverprotocol.SetPoiPacket.broadcastUpdate(this.world, pos); // MultiPaper
++        return record; // MultiPaper
+     }
+ 
+     public void remove(BlockPos pos) {
+         this.getOrLoad(SectionPos.asLong(pos)).ifPresent(section -> section.remove(pos));
++        puregero.multipaper.externalserverprotocol.SetPoiPacket.broadcastUpdate(this.world, pos); // MultiPaper
+     }
+ 
+     public long getCountInRange(Predicate<Holder<PoiType>> typePredicate, BlockPos pos, int distance, PoiManager.Occupancy status) {
+@@ -299,6 +_,7 @@
+             // Paper end - re-route to faster logic
+             .map(poiRecord -> {
+                 poiRecord.acquireTicket();
++                puregero.multipaper.externalserverprotocol.SetPoiPacket.broadcastUpdate(this.world, poiRecord.getPos()); // MultiPaper
+                 return poiRecord.getPos();
+             });
+     }
+@@ -329,9 +_,11 @@
+     }
+ 
+     public boolean release(BlockPos pos) {
+-        return this.getOrLoad(SectionPos.asLong(pos))
++        final boolean result = this.getOrLoad(SectionPos.asLong(pos)) // MultiPaper - add temp "result" variable
+             .map(poiSection -> poiSection.release(pos))
+             .orElseThrow(() -> Util.pauseInIde(new IllegalStateException("POI never registered at " + pos)));
++        puregero.multipaper.externalserverprotocol.SetPoiPacket.broadcastUpdate(this.world, pos); // MultiPaper
++        return result; // MultiPaper
+     }
+ 
+     public boolean exists(BlockPos pos, Predicate<Holder<PoiType>> typePredicate) {
+@@ -370,6 +_,7 @@
+ 
+     @Override
+     public void setDirty(long sectionPos) { // Paper - public
++        if (!puregero.multipaper.externalserverprotocol.SetPoiPacket.shouldSavePoi()) return; // MultiPaper - don't save if modified by another server
+         // Paper start - rewrite chunk system
+         final int chunkX = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionX(sectionPos);
+         final int chunkZ = ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkSectionZ(sectionPos);

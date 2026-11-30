@@ -1,0 +1,54 @@
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -895,12 +_,51 @@
+         }
+ 
+         public InteractionResult useItemOn(ItemStack stack, Level level, Player player, InteractionHand hand, BlockHitResult hitResult) {
++            final InteractionResult multiPaperResult = this.multiPaperRedirectUse(level, player, hitResult); if (multiPaperResult != null) return multiPaperResult; // MultiPaper
+             return this.getBlock().useItemOn(stack, this.asState(), level, hitResult.getBlockPos(), player, hand, hitResult);
+         }
+ 
+         public InteractionResult useWithoutItem(Level level, Player player, BlockHitResult hitResult) {
++            final InteractionResult multiPaperResult = this.multiPaperRedirectUse(level, player, hitResult); if (multiPaperResult != null) return multiPaperResult; // MultiPaper
+             return this.getBlock().useWithoutItem(this.asState(), level, hitResult.getBlockPos(), player, hitResult);
+         }
++
++        // MultiPaper start
++        private @org.jspecify.annotations.Nullable InteractionResult multiPaperRedirectUse(Level level, Player player, BlockHitResult hit) {
++            if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) return null;
++            final Block block = this.getBlock();
++            // Open these menus on the player's server
++            if (player instanceof puregero.multipaper.ExternalPlayer externalPlayer && (
++                    block instanceof net.minecraft.world.level.block.CraftingTableBlock ||
++                    block instanceof net.minecraft.world.level.block.EnchantingTableBlock ||
++                    block instanceof net.minecraft.world.level.block.EnderChestBlock ||
++                    block instanceof net.minecraft.world.level.block.AnvilBlock ||
++                    block instanceof net.minecraft.world.level.block.LoomBlock ||
++                    block instanceof net.minecraft.world.level.block.FletchingTableBlock ||
++                    block instanceof net.minecraft.world.level.block.CartographyTableBlock ||
++                    block instanceof net.minecraft.world.level.block.GrindstoneBlock ||
++                    block instanceof net.minecraft.world.level.block.SmithingTableBlock ||
++                    block instanceof net.minecraft.world.level.block.StonecutterBlock ||
++                    (block instanceof net.minecraft.world.level.block.BedBlock && !this.asState().getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) // If it's occupied, we kick the villager out of the bed on the block's server
++            )) {
++                externalPlayer.externalServerConnection.send(new puregero.multipaper.externalserverprotocol.PlayerUseBlockPacket(player, hit.getBlockPos()));
++                return InteractionResult.CONSUME;
++            }
++            // Open double chests on the double chest's primary server
++            if (block instanceof net.minecraft.world.level.block.ChestBlock chestBlock) {
++                net.minecraft.world.Container chestContainer = net.minecraft.world.level.block.ChestBlock.getContainer(chestBlock, this.asState(), level, hit.getBlockPos(), true);
++                if (chestContainer instanceof net.minecraft.world.CompoundContainer compoundContainer) {
++                    net.minecraft.world.level.block.entity.BlockEntity primaryChestEntity = puregero.multipaper.MultiPaperContainerHandler.getPrimaryChest(compoundContainer);
++                    ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = puregero.multipaper.MultiPaper.getChunkHolder(serverLevel, primaryChestEntity.getBlockPos());
++                    if (puregero.multipaper.MultiPaper.isChunkExternal(newChunkHolder)) {
++                        newChunkHolder.externalOwner.getConnection().send(new puregero.multipaper.externalserverprotocol.PlayerUseBlockPacket(player, hit.getBlockPos()));
++                        return InteractionResult.CONSUME;
++                    }
++                }
++            }
++            return null;
++        }
++        // MultiPaper end
+ 
+         public void attack(Level level, BlockPos pos, Player player) {
+             this.getBlock().attack(this.asState(), level, pos, player);
