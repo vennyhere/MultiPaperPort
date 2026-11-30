@@ -11,7 +11,7 @@ Tests passed: 0/0
 - Build: paperweight-patcher 2.0.0-beta.19 fork of Purpur ver/1.21.11 (f57bd865), Gradle 9.2.0, Java 21.
 - Master + protocol compile (Netty 4.2.7, SnakeYAML 2.5). Jar: MultiPaper-Master/build/libs/multipaper-master-2.12.3-all.jar
 - MultiPaper-owned classes (129 files) staged in `multipaper-server/src/main/java/puregero` and `multipaper-api/src/main/java/puregero` (still 1.20.1 APIs).
-- Hooks hand-ported (see work/files-done.txt, persisted as patches in multipaper-server/minecraft-patches + paper-patches):
+- Hooks hand-ported (see porting/files-done.txt, persisted as patches in multipaper-server/minecraft-patches + paper-patches):
   chunk system on Moonrise (master-backed RegionFileStorage, event-based IO in MoonriseRegionFileIO, NewChunkHolder
   ownership fields, unloadChunkNowNoSave, transient entities on master, main-thread managedBlock while waiting on master),
   ChunkHolder block sync, ServerChunkCache ownership/locking, LevelTicks tick freezing (ScheduledTick record->class),
@@ -26,12 +26,12 @@ Tests passed: 0/0
 - After editing generated repos: squash into the "multipaper ... File Patches" commit
   (`git reset --soft <file-tag-commit> && git commit --amend --no-edit`, or `./gradlew fixupMinecraftSourcePatches`),
   then `./gradlew rebuildAllServerFilePatches` and commit the main repo.
-- Edit scripts used for each step are in `work/edits_*.py` (helper `tools/sub.py`, R(path, old, new)).
+- Edit scripts used for each step are in `porting/edit-scripts/edits_*.py` (helper `tools/sub.py`, R(path, old, new)).
 - `python tools/hunks_for.py <path-substring>` prints every legacy hunk for a target file.
 
 ## Next steps (resume here)
-1. Port hooks for the files listed in `work/remaining-targets.txt` (use hunks_for.py per file; append to work/files-done.txt).
-2. Adapt owned classes (`multipaper-server/src/main/java/puregero`) to 1.21.11 + items in `work/owned-todo.md`.
+1. Port hooks for the files listed in `porting/remaining-targets.txt` (use hunks_for.py per file; append to porting/files-done.txt).
+2. Adapt owned classes (`multipaper-server/src/main/java/puregero`) to 1.21.11 + items in `porting/owned-todo.md`.
 3. `./gradlew :multipaper-server:compileJava`, fix errors; then API patches (legacy api/*.patch -> multipaper-api/paper-patches).
 4. `./gradlew createMojmapPaperclipJar`, copy jars to dist/, set up D:\Serversd\Servers, run tests.
 5. Write a coverage checker: every '+' line with 'MultiPaper' in legacy hunks must map to code in the new tree.

@@ -1,0 +1,11 @@
+# Additions needed in MultiPaper-owned classes (from hook porting)
+- MultiPaper.useMasterRegionStorage(): boolean (true when master storage active)
+- MultiPaperIO.loadDataAsync(ServerLevel,int,int,MoonriseRegionFileIO.RegionFileType,BiConsumer<CompoundTag,Throwable>,boolean,ca.spottedleaf.concurrentutil.util.Priority) returning ca.spottedleaf.concurrentutil.executor.Cancellable
+- ChunkHolder: MultiPaperChunkHandler calls broadcastChangesToOtherServers; blockChanged returns boolean now
+- NewChunkHolder (moonrise) fields externalOwner/externalSubscribers/hasExternalLockRequest
+- puregero imports: io.papermc.paper.chunk.system.* -> ca.spottedleaf.moonrise.patches.chunk_system.*
+- MultiPaper.sendPlayerConnect(UUID) / sendPlayerDisconnect(UUID) overloads (login now registers in PrepareSpawnTask, before ServerPlayer exists)
+- PlayerRespawnPacket(ServerPlayer, boolean keepInventory, Entity.RemovalReason, PlayerRespawnEvent.RespawnReason) - new respawn signature
+- ServerPlayer.respawnConfig (record) replaces respawnDimension/Position/Forced/Angle for PlayerSetRespawnPosition
+- MultiPaperInactiveTracker: use moonrise tracker (EntityTrackerEntity.moonrise$getTrackedEntity, moonrise$tick(nearbyPlayers)), no timings
+- Entity serialization is ValueOutput/ValueInput now (TagValueOutput.createWithContext / TagValueInput.create)
