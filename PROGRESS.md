@@ -35,3 +35,9 @@ Tests passed: 0/0
 3. `./gradlew :multipaper-server:compileJava`, fix errors; then API patches (legacy api/*.patch -> multipaper-api/paper-patches).
 4. `./gradlew createMojmapPaperclipJar`, copy jars to dist/, set up D:\Serversd\Servers, run tests.
 5. Write a coverage checker: every '+' line with 'MultiPaper' in legacy hunks must map to code in the new tree.
+
+## State at end of session 1 (2026-11-30)
+- All server hooks ported (uncompiled). API hunks applied to paper-api (generated repo, committed, NOT yet rebuilt into patches:
+  run `./gradlew rebuildPaperApiFilePatches` after squashing into the "multipaper paperApi File Patches" commit).
+- `:multipaper-api:compileJava` has 1 error left: paper-api Player.java ~line 621 "cannot find symbol" (likely missing import, e.g. @NotNull/@Nullable in the MultiPaper block).
+- Next: fix that, compile server, adapt owned classes per porting/owned-todo.md.
