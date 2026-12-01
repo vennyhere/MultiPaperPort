@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -36,7 +36,7 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
 
     public PlayerSetRespawnPosition(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        dimension = ResourceKey.create(Registries.DIMENSION, new ResourceLocation(in.readUtf()));
+        dimension = ResourceKey.create(Registries.DIMENSION, new Identifier(in.readUtf()));
         pos = in.readBoolean() ? BlockPos.of(in.readLong()) : null;
         angle = in.readFloat();
         forced = in.readBoolean();

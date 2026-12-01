@@ -1,6 +1,6 @@
 package puregero.multipaper.commands;
 
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.world.level.ChunkPos;
 import org.bukkit.entity.Player;

@@ -1,7 +1,7 @@
 package puregero.multipaper.externalserverprotocol;
 
 import com.mojang.authlib.GameProfile;
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;

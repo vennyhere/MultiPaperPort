@@ -10,11 +10,11 @@ import io.netty.channel.epoll.EpollEventLoopGroup;
 import io.netty.channel.epoll.EpollSocketChannel;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import io.papermc.paper.util.MCUtil;
-import io.papermc.paper.world.ChunkEntitySlices;
-import net.minecraft.resources.ResourceLocation;
+import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -118,7 +118,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
         if (MinecraftServer.getServer() != null) {
             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
-                level.chunkTaskScheduler.chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
+                level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
                     chunkHolder.externalSubscribers.clear();
                     channel.write(new SubscribeChunkMessage(level.getWorld().getName(), chunkHolder.chunkX, chunkHolder.chunkZ));
                     if (chunkHolder.getEntityChunk() != null) {
@@ -341,7 +341,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     @Override
     public void handle(ServerChangedChunkStatusMessage message) {
         ExternalServer server = getOrCreateServer(message.server);
-        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.get(new ResourceLocation(message.status));
+        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.get(new Identifier(message.status));
 
         if (!server.isMe()) {
             NewChunkHolder holder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
@@ -371,7 +371,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
                 return;
             }
 
-            if (((CraftWorld) world).getHandle().getDataStorage().cache.remove(file) != null || dataCache.containsKey(file)) {
+            if (((CraftWorld) world).getHandle().getDataStorage().multiPaperRemoveFromCache(file) || dataCache.containsKey(file)) {
                 dataCache.put(file, message.data);
             }
         });

@@ -1,7 +1,7 @@
 package puregero.multipaper;
 
 import com.mojang.datafixers.util.Pair;
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.*;
@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.entity.HumanEntity;
@@ -140,25 +140,25 @@ public class MultiPaperEntitiesHandler {
                 // Leaving our jurisdiction, do a full entity update to ensure the new external server has all the required info
                 if (!(entity instanceof ServerPlayer)) { // Ignore players as they aren't ticked by the new external server
                     onEntityUnlock(entity);
-                    MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity)));
+                    MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity)));
                     if (entity instanceof Mob mob) {
                         MultiPaper.runSync(() -> {
                             BlockPos goal = mob.getNavigation().getTargetPos();
                             if (goal != null) {
-                                MultiPaper.broadcastPacketToExternalServers(chunkTo.getChunkHolder().externalEntitiesSubscribers, () -> new MobSetNavigationGoalPacket(mob, goal));
+                                MultiPaper.broadcastPacketToExternalServers(chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers, () -> new MobSetNavigationGoalPacket(mob, goal));
                             }
                         });
                     }
                 }
             }
-            for (ExternalServer fromServer : chunkFrom.getChunkHolder().externalEntitiesSubscribers) {
-                if (fromServer.getConnection() != null && !chunkTo.getChunkHolder().externalEntitiesSubscribers.contains(fromServer)) {
+            for (ExternalServer fromServer : chunkFrom.moonrise$getChunkHolder().externalEntitiesSubscribers) {
+                if (fromServer.getConnection() != null && !chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers.contains(fromServer)) {
                     // Entity is leaving another server's area, make sure they know this
                     MultiPaper.runSync(() -> fromServer.getConnection().send(new EntityUpdatePacket(entity, new ClientboundTeleportEntityPacket(entity))));
                 }
             }
-            for (ExternalServer toServer : chunkTo.getChunkHolder().externalEntitiesSubscribers) {
-                if (toServer.getConnection() != null && !chunkFrom.getChunkHolder().externalEntitiesSubscribers.contains(toServer)) {
+            for (ExternalServer toServer : chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers) {
+                if (toServer.getConnection() != null && !chunkFrom.moonrise$getChunkHolder().externalEntitiesSubscribers.contains(toServer)) {
                     // Entity is entering another server's area, send them the full entity
                     MultiPaper.runSync(() -> {
                         if (entity instanceof ServerPlayer) {
@@ -202,7 +202,7 @@ public class MultiPaperEntitiesHandler {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
                 setRemovedRecursive(entity);
                 return;
             }
@@ -216,7 +216,7 @@ public class MultiPaperEntitiesHandler {
             }
             entity.onGround = moveEntityPacket.isOnGround();
         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
-            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) teleportEntityPacket.getX(), (int) teleportEntityPacket.getY(), (int) teleportEntityPacket.getZ())))) {
+            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) teleportEntityPacket.getX(), (int) teleportEntityPacket.getY(), (int) teleportEntityPacket.getZ())))) {
                 setRemovedRecursive(entity);
                 return;
             }

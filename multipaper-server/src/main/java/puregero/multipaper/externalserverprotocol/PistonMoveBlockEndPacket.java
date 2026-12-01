@@ -59,15 +59,15 @@ public class PistonMoveBlockEndPacket extends ExternalServerPacket {
             level.getChunkSource().blockChanged(to);
 
             if (isExternal) {
-                chunk.playerChunk.broadcastChangesToOtherServers(chunk);
+                chunk.moonrise$getChunkHolder().vanillaChunkHolder.broadcastChangesToOtherServers(chunk);
             }
             return;
         }
 
         // Ensure any changes have already been sent over before the server executes the piston move
-        chunk.playerChunk.broadcastChangesToOtherServers(chunk);
+        chunk.moonrise$getChunkHolder().vanillaChunkHolder.broadcastChangesToOtherServers(chunk);
 
-        chunk.getChunkHolder().externalOwner.getConnection().send(new PistonMoveBlockEndPacket(level, from, to, pistonDir, retract, blockState));
+        chunk.moonrise$getChunkHolder().externalOwner.getConnection().send(new PistonMoveBlockEndPacket(level, from, to, pistonDir, retract, blockState));
     }
 
     private final UUID worldUUID;

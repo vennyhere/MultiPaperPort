@@ -86,12 +86,12 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
             return null;
         }
 
-        Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+        Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
 
         if (entity == null) {
             entity = EntityType.loadEntityRecursive(tag, level, entity2 -> {
-                if (level.getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
-                    level.getEntityLookup().addNewEntity(entity2);
+                if (level.moonrise$getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
+                    level.moonrise$getEntityLookup().addNewEntity(entity2);
                     if (entity2 instanceof Mob mob) mob.restoreLeashFromSave();
                     return entity2;
                 } else {

@@ -82,7 +82,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
 
         if (bukkitWorld instanceof CraftWorld craftWorld) {
             ServerLevel level = craftWorld.getHandle();
-            Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+            Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
             if (entity == null) {
                 if (EntityRemovePacket.removedEntities.containsKey(uuid)) {
                     return;
@@ -92,7 +92,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
                 // the spawn entity packet is probably coming later
 
                 // first we check if we really need to request the entity by checking if entity's chunk is loaded
-                if (!level.getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
+                if (!level.moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(this.chunkPos))) {
                     return;
                 }
 

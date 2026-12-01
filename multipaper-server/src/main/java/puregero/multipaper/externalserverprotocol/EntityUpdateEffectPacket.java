@@ -55,7 +55,7 @@ public class EntityUpdateEffectPacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             try {
                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
-                Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+                Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
                 CompoundTag tag = MultiPaper.nbtFromBytes(data);
                 MobEffectInstance effect = MobEffectInstance.load(tag);
                 if (entity != null) {

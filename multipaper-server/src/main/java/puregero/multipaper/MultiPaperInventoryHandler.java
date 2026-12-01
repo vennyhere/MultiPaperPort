@@ -1,6 +1,6 @@
 package puregero.multipaper;
 
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.Packet;
@@ -292,7 +292,7 @@ public class MultiPaperInventoryHandler {
      * Returns true if the changes to the inventory component should be marked as dirty.
      */
     public static <E extends ItemStack> boolean markDirty(NonNullListFilter<E> inventoryComponent) {
-        if ( !io.papermc.paper.util.TickThread.isTickThread() ) {
+        if ( !ca.spottedleaf.moonrise.common.util.TickThread.isTickThread() ) {
             LOGGER.warn("Asynchronous inventory modification. This is unsafe and will eventually cause an issue.", new IllegalStateException("Async access"));
         }
 

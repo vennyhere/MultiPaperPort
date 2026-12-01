@@ -1,7 +1,7 @@
 package puregero.multipaper;
 
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
-import io.papermc.paper.world.ChunkEntitySlices;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.maps.MapIndex;
@@ -99,9 +99,9 @@ public class MultiPaper {
                 externalPlayer.tickDeathIfDead();
 
                 if (externalPlayer.isSleeping()) {
-                    externalPlayer.setSleepCounter(Math.min(100, externalPlayer.getSleepCounter() + 1));
+                    externalPlayer.sleepCounter = Math.min(100, externalPlayer.sleepCounter + 1);
                 } else {
-                    externalPlayer.setSleepCounter(0);
+                    externalPlayer.sleepCounter = 0;
                 }
             }
 
@@ -132,9 +132,10 @@ public class MultiPaper {
         Bukkit.getWorlds().forEach(world -> {
             DimensionDataStorage persistentData = ((CraftWorld) world).getHandle().getDataStorage();
             try {
-                persistentData.cache.forEach((key, value) -> {
+                new java.util.ArrayList<>(persistentData.cache.entrySet()).forEach(entry -> {
+                    final net.minecraft.world.level.saveddata.SavedData value = entry.getValue().orElse(null);
                     if (value instanceof MapIndex || (value instanceof MapItemSavedData && hasBeen1Seconds)) {
-                        persistentData.save(key, value);
+                        persistentData.multiPaperSaveIfDirty(entry.getKey());
                     }
                 });
             } catch (ConcurrentModificationException e) {
@@ -171,16 +172,32 @@ public class MultiPaper {
         getConnection().send(new WriteTickTimeMessage(time, (float) tps));
     }
 
+    /**
+     * Whether world data (region files, level.dat, player data, json lists...) is stored on the master.
+     * This is always the case for MultiPaper servers; the original local-file code paths are kept for vanilla parity.
+     */
+    public static boolean useMasterRegionStorage() {
+        return true;
+    }
+
     public static CompletableFuture<Boolean> sendPlayerConnect(ServerPlayer player) {
+        return sendPlayerConnect(player.getUUID());
+    }
+
+    public static CompletableFuture<Boolean> sendPlayerConnect(UUID uuid) {
         CompletableFuture<Boolean> future = new CompletableFuture<>();
-        getConnection().send(new PlayerConnectMessage(player.getUUID()), message -> {
+        getConnection().send(new PlayerConnectMessage(uuid), message -> {
             future.complete(((BooleanMessageReply) message).result);
         });
         return future;
     }
 
     public static void sendPlayerDisconnect(ServerPlayer player) {
-        getConnection().send(new PlayerDisconnectMessage(player.getUUID()));
+        sendPlayerDisconnect(player.getUUID());
+    }
+
+    public static void sendPlayerDisconnect(UUID uuid) {
+        getConnection().send(new PlayerDisconnectMessage(uuid));
     }
 
     public static void onStart(SocketAddress bindAddress) {
@@ -295,11 +312,11 @@ public class MultiPaper {
     }
 
     public static boolean isChunkExternal(LevelChunk chunk) {
-        return chunk != null && isChunkExternal(chunk.getChunkHolder());
+        return chunk != null && isChunkExternal(chunk.moonrise$getChunkHolder());
     }
 
     public static boolean isChunkExternal(ServerLevel level, BlockPos pos) {
-        return isChunkExternal(level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+        return isChunkExternal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
     }
 
     public static boolean isChunkExternal(NewChunkHolder newChunkHolder) {
@@ -311,11 +328,11 @@ public class MultiPaper {
     }
 
     public static boolean isChunkLocal(LevelChunk chunk) {
-        return chunk != null && isChunkLocal(chunk.getChunkHolder());
+        return chunk != null && isChunkLocal(chunk.moonrise$getChunkHolder());
     }
 
     public static boolean isChunkLocal(ServerLevel level, BlockPos pos) {
-        return isChunkLocal(level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
+        return isChunkLocal(level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
     }
 
     public static boolean isChunkLocal(NewChunkHolder newChunkHolder) {
@@ -429,7 +446,7 @@ public class MultiPaper {
     public static CompoundTag readLevel(String world) throws IOException {
         byte[] data = getConnection().sendAndAwaitReply(new ReadLevelMessage(world), DataMessageReply.class).thenApply(message -> message.data).join();
 
-        return data.length == 0 ? null : NbtIo.readCompressed(new ByteArrayInputStream(data));
+        return data.length == 0 ? null : NbtIo.readCompressed(new ByteArrayInputStream(data), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
     }
 
     public static void writeLevel(String world, CompoundTag compoundTag) throws IOException {
@@ -459,7 +476,7 @@ public class MultiPaper {
     public static CompoundTag readPlayer(String world, String uuid) throws IOException {
         byte[] data = getConnection().sendAndAwaitReply(new ReadPlayerMessage(world, uuid), DataMessageReply.class).thenApply(message -> message.data).join();
 
-        return data.length == 0 ? null : NbtIo.readCompressed(new ByteArrayInputStream(data));
+        return data.length == 0 ? null : NbtIo.readCompressed(new ByteArrayInputStream(data), net.minecraft.nbt.NbtAccounter.unlimitedHeap());
     }
 
     public static void writePlayer(String world, String uuid, CompoundTag compoundTag) throws IOException {
@@ -493,6 +510,7 @@ public class MultiPaper {
     }
 
     public static byte[] readData(String path) {
+        path = path.replace(java.io.File.separatorChar, '/'); // normalise separators so Windows and Linux servers share the same data on the master
         File pathFile = new File(path);
         String file = pathFile.getName().substring(0, pathFile.getName().length() - 4); // Remove .dat suffix
         if (getConnection().dataCache.containsKey(file)) {
@@ -503,6 +521,7 @@ public class MultiPaper {
     }
 
     public static void writeData(String path, CompoundTag compoundTag) throws IOException {
+        path = path.replace(java.io.File.separatorChar, '/'); // normalise separators so Windows and Linux servers share the same data on the master
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         NbtIo.writeCompressed(compoundTag, buffer);
         getConnection().send(new WriteDataMessage(path, buffer.toByteArray()), message -> { /* do nothing */ });
@@ -607,7 +626,7 @@ public class MultiPaper {
     }
 
     public static NewChunkHolder getChunkHolder(ServerLevel level, int x, int z) {
-        return level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(x, z);
+        return level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(x, z);
     }
 
     public static NewChunkHolder getChunkHolder(Entity entity) {

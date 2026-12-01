@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.server.MinecraftServer;
@@ -52,7 +52,7 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
 
     private void sendChunkLater(ExternalServerConnection connection, String world, int cx, int cz, int depth) {
         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
-        NewChunkHolder chunkHolder = level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(ChunkPos.asLong(cx, cz));
+        NewChunkHolder chunkHolder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(ChunkPos.asLong(cx, cz));
         if (chunkHolder == null || chunkHolder.getEntityChunk() == null) {
             if (depth >= 20 || Bukkit.isStopping()) {
                 LOGGER.warn(connection.externalServer.getName() + " is requesting entities " + world + "," + cx + "," + cz + " but we timed out waiting for them to load.");

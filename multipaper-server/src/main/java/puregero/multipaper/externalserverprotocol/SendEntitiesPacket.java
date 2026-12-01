@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import io.papermc.paper.world.ChunkEntitySlices;
+import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
@@ -55,7 +55,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
 
     public static CompoundTag getEntities(ServerLevel level, ChunkPos pos, @Nullable Consumer<ServerPlayer> foreachPlayer, @Nullable ChunkEntitySlices chunkEntities) {
         if (chunkEntities == null) {
-            chunkEntities = level.getEntityLookup().getChunk(pos.x, pos.z);
+            chunkEntities = level.moonrise$getEntityLookup().getChunk(pos.x, pos.z);
             if (chunkEntities == null) {
                 new Exception("Entities are not loaded in " + level.convertable.getLevelId() + pos + ", sending null entities").printStackTrace();
                 return null;
@@ -132,7 +132,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
                 ChunkPos pos = new ChunkPos(cx, cz);
                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
                 // Check that we have these entities loaded in the first place
-                if (level.getEntityLookup().isChunkLoaded(pos)) {
+                if (level.moonrise$getEntityLookup().isChunkLoaded(pos)) {
                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
                     ListTag entities = tag == null ? new ListTag() : tag.getList("Entities", Tag.TAG_COMPOUND);
                     MultiPaper.runSync(() -> {

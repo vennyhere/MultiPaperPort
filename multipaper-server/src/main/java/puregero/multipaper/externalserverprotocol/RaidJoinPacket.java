@@ -53,7 +53,7 @@ public class RaidJoinPacket extends ExternalServerPacket {
 
             if (bukkitWorld instanceof CraftWorld craftWorld) {
                 ServerLevel level = craftWorld.getHandle();
-                Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+                Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
                 Raid raid = level.getRaids().get(raidId);
                 if (raid != null && entity instanceof Raider raider) {
                     raid.joinRaid(raid.getGroupsSpawned(), raider, null, true);

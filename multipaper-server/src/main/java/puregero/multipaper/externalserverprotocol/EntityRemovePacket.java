@@ -58,7 +58,7 @@ public class EntityRemovePacket extends ExternalServerPacket {
     private void removeEntity() {
         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
 
-        Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+        Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
 
         if (entity != null) {
             MultiPaperEntitiesHandler.removingEntity = true;

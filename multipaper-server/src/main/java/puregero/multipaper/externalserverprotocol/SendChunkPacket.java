@@ -1,6 +1,6 @@
 package puregero.multipaper.externalserverprotocol;
 
-import io.papermc.paper.chunk.system.scheduling.NewChunkHolder;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ChunkHolder;
@@ -111,10 +111,10 @@ public class SendChunkPacket extends ExternalServerPacket {
             CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
             if (craftWorld != null) {
                 ServerLevel level = craftWorld.getHandle();
-                NewChunkHolder holder = level.chunkTaskScheduler.chunkHolderManager.getChunkHolder(pos.longKey);
+                NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
 
                 if (holder != null) {
-                    level.chunkTaskScheduler.chunkHolderManager.unloadChunkNowNoSave(holder);
+                    level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
                 }
             }
         });

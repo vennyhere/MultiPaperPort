@@ -72,7 +72,7 @@ public class EntityPersistentDataUpdatePacket extends ExternalServerPacket {
                 if (bukkitWorld instanceof CraftWorld craftWorld) {
                     ServerLevel level = craftWorld.getHandle();
                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
-                    Entity entity = level.getEntityLookup().getEntityIgnoringAccessible(uuid);
+                    Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
                     if (entity != null) {
                         CraftEntity craftEntity = entity.getBukkitEntity();
                         for (Map.Entry<String, Tag> entry : tag.tags.entrySet()) {

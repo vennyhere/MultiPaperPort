@@ -1,9 +1,9 @@
 package puregero.multipaper;
 
 import ca.spottedleaf.concurrentutil.executor.Cancellable;
-import ca.spottedleaf.concurrentutil.executor.standard.PrioritisedExecutor;
+import ca.spottedleaf.concurrentutil.util.Priority;
 import com.mojang.logging.LogUtils;
-import io.papermc.paper.chunk.system.io.RegionFileIOThread;
+import ca.spottedleaf.moonrise.patches.chunk_system.io.MoonriseRegionFileIO;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
@@ -39,8 +39,8 @@ public class MultiPaperIO {
     private static final Queue<ScheduledChunkRead> priorityQueue = new PriorityQueue<>(Comparator.comparingInt(a -> a.priority.ordinal()));
 
     public static Cancellable loadDataAsync(final ServerLevel world, final int chunkX, final int chunkZ,
-                                            final RegionFileIOThread.RegionFileType type, final BiConsumer<CompoundTag, Throwable> onComplete,
-                                            final boolean intendingToBlock, final PrioritisedExecutor.Priority priority) {
+                                            final MoonriseRegionFileIO.RegionFileType type, final BiConsumer<CompoundTag, Throwable> onComplete,
+                                            final boolean intendingToBlock, final Priority priority) {
         String path = switch (type) {
             case CHUNK_DATA -> "region";
             case ENTITY_DATA -> "entities";
@@ -54,7 +54,7 @@ public class MultiPaperIO {
     private static void processQueue() {
         ScheduledChunkRead scheduledChunkRead = priorityQueue.peek();
 
-        if (scheduledChunkRead != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == PrioritisedExecutor.Priority.BLOCKING)) {
+        if (scheduledChunkRead != null && (ongoingReads.size() < CONCURRENT_READS || scheduledChunkRead.priority == Priority.BLOCKING)) {
             priorityQueue.poll().execute();
         }
     }
@@ -67,7 +67,7 @@ public class MultiPaperIO {
 
     private static boolean cancel(LoadTask loadTask) {
         ScheduledChunkRead scheduledChunkRead = scheduledChunkReads.computeIfAbsent(loadTask.chunkRegionKey, ScheduledChunkRead::new);
-        if (scheduledChunkRead.priority == PrioritisedExecutor.Priority.COMPLETING) {
+        if (scheduledChunkRead.priority == Priority.COMPLETING) {
             return false;
         }
 
@@ -79,7 +79,7 @@ public class MultiPaperIO {
     private static class ScheduledChunkRead {
         final ChunkRegionKey chunkRegionKey;
         final Set<LoadTask> dependants = new HashSet<>();
-        PrioritisedExecutor.Priority priority = null;
+        Priority priority = null;
         boolean intendingToBlock = false;
 
         ScheduledChunkRead(ChunkRegionKey chunkRegionKey) {
@@ -87,14 +87,14 @@ public class MultiPaperIO {
         }
 
         void recalculatePriority() {
-            if (priority == PrioritisedExecutor.Priority.COMPLETING) {
+            if (priority == Priority.COMPLETING) {
                 // Either in progress or completed, can't change priority now
                 return;
             }
 
-            PrioritisedExecutor.Priority oldPriority = priority;
+            Priority oldPriority = priority;
 
-            priority = PrioritisedExecutor.Priority.IDLE;
+            priority = Priority.IDLE;
             intendingToBlock = false;
             for (LoadTask loadTask : dependants) {
                 if (loadTask.priority.ordinal() < priority.ordinal()) {
@@ -121,11 +121,11 @@ public class MultiPaperIO {
         }
 
         void execute() {
-            if (priority == PrioritisedExecutor.Priority.COMPLETING) {
+            if (priority == Priority.COMPLETING) {
                 throw new RuntimeException("Executing twice!!!");
             }
 
-            priority = PrioritisedExecutor.Priority.COMPLETING;
+            priority = Priority.COMPLETING;
             ongoingReads.add(this);
 
             read();
@@ -169,9 +169,9 @@ public class MultiPaperIO {
         private final ChunkRegionKey chunkRegionKey;
         private final BiConsumer<CompoundTag, Throwable> onComplete;
         private final boolean intendingToBlock;
-        private final PrioritisedExecutor.Priority priority;
+        private final Priority priority;
 
-        LoadTask(String world, String path, int chunkX, int chunkZ, BiConsumer<CompoundTag, Throwable> onComplete, boolean intendingToBlock, PrioritisedExecutor.Priority priority) {
+        LoadTask(String world, String path, int chunkX, int chunkZ, BiConsumer<CompoundTag, Throwable> onComplete, boolean intendingToBlock, Priority priority) {
             this.chunkRegionKey = new ChunkRegionKey(world, path, chunkX, chunkZ);
             this.onComplete = onComplete;
             this.intendingToBlock = intendingToBlock;
