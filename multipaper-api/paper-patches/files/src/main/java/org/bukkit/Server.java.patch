@@ -1,0 +1,52 @@
+--- a/src/main/java/org/bukkit/Server.java
++++ b/src/main/java/org/bukkit/Server.java
+@@ -164,6 +_,49 @@
+     @NotNull
+     public Collection<? extends Player> getOnlinePlayers();
+ 
++    // MultiPaper start
++    /**
++     * Gets a view of all players connected to this server (excluding players on other MultiPaper servers).
++     *
++     * @return a view of the players on this server.
++     */
++    @NotNull
++    public Collection<? extends Player> getLocalOnlinePlayers();
++
++    /**
++     * Gets a view of all players connected to every MultiPaper server in the cluster that this server can see.
++     *
++     * @return a view of all players including players on other MultiPaper servers.
++     */
++    @NotNull
++    public Collection<? extends Player> getAllOnlinePlayers();
++
++    /**
++     * Gets a multipaper notification manager.
++     *
++     * @return a multipaper notification manager
++     */
++    @NotNull
++    public MultiPaperNotificationManager getMultiPaperNotificationManager();
++
++    /**
++     * Get the MultiPaper name of this server.
++     *
++     * @return the MultiPaper name of this server
++     */
++    @NotNull
++    public String getLocalServerName();
++
++    /**
++     * Gets the multipaper key-value data storage. Accessing this data is
++     * asynchronous. This storage medium is hosted on the Master instance.
++     *
++     * @return the multipaper data storage
++     */
++    @NotNull
++    public puregero.multipaper.MultiPaperDataStorage getMultiPaperDataStorage();
++    // MultiPaper end
++
+     /**
+      * Get the maximum amount of players which can login to this server.
+      *

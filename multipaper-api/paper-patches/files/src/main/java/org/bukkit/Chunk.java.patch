@@ -1,0 +1,27 @@
+--- a/src/main/java/org/bukkit/Chunk.java
++++ b/src/main/java/org/bukkit/Chunk.java
+@@ -233,6 +_,24 @@
+      */
+     boolean isForceLoaded();
+ 
++    // MultiPaper start
++    /**
++     * Returns whether the chunk is running on an external server or not.
++     *
++     * @return True if the chunk is an external chunk, or false if the chunk
++     * is running on this server or if it's unloaded.
++     */
++    boolean isExternalChunk();
++
++    /**
++     * Returns whether the chunk is running on this server or not.
++     *
++     * @return True if the chunk is a local chunk, or false if the chunk
++     * is running on an external server or if it's unloaded.
++     */
++    boolean isLocalChunk();
++    // MultiPaper end
++
+     /**
+      * Sets whether the chunk at the specified chunk coordinates is force
+      * loaded.
