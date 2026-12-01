@@ -116,7 +116,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
                     blockEntitiesToLoad = levelChunk.blockEntitiesToLoad;
                 }
 
-                CompoundTag tag = SerializableChunkData.copyOf(level, chunk).write();
+                CompoundTag tag = SerializableChunkData.copyOf(level, fullChunk).write(); // ImposterProtoChunk can't be serialized, use the wrapped LevelChunk
 
                 if (entitiesToLoad != null) {
                     tag.put("entities", entitiesToLoad);

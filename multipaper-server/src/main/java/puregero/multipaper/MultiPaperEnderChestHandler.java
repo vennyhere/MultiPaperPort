@@ -45,7 +45,7 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
         ListTag items = new ListTag();
         for (int i = 0; i < sentItems.length; i++) {
             ItemStack item = container.getItem(i);
-            if (!ItemStack.matches(item, sentItems[i])) {
+            if (sentItems[i] == null || !ItemStack.matches(item, sentItems[i])) {
                 sentItems[i] = item.copy();
 
                 if (broadcastChanges) {

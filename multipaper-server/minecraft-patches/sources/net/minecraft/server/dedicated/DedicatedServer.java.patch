@@ -1,5 +1,13 @@
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -257,6 +_,7 @@
+         org.spigotmc.SpigotConfig.init((java.io.File) this.options.valueOf("spigot-settings"));
+         org.spigotmc.SpigotConfig.registerCommands();
+         // Spigot end
++        ((org.bukkit.craftbukkit.command.CraftCommandMap) this.server.getCommandMap()).multiPaperSetDefaultCommands(); // MultiPaper - register commands once the plugin manager exists
+         io.papermc.paper.util.ObfHelper.INSTANCE.getClass(); // Paper - load mappings for stacktrace deobf and etc.
+         // Purpur start - Migrate Setting to reintroduce end void rings
+         try {
 @@ -319,6 +_,7 @@
              this.setPort(properties.serverPort);
          }

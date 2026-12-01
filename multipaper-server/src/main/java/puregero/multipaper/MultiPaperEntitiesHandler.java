@@ -224,6 +224,17 @@ public class MultiPaperEntitiesHandler {
             setFallDistance(entity, pos.y);
             entity.snapTo(pos.x, pos.y, pos.z, target.yRot(), target.xRot());
             entity.onGround = teleportEntityPacket.onGround();
+        } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket positionSyncPacket) {
+            // Since 1.21.2 the tracker periodically sends the absolute position with this packet instead of a teleport
+            Vec3 pos = positionSyncPacket.values().position();
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(pos)))) {
+                setRemovedRecursive(entity);
+                return;
+            }
+            setFallDistance(entity, pos.y);
+            entity.snapTo(pos.x, pos.y, pos.z, positionSyncPacket.values().yRot(), positionSyncPacket.values().xRot());
+            entity.setDeltaMovement(positionSyncPacket.values().deltaMovement());
+            entity.onGround = positionSyncPacket.onGround();
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
             entity.setDeltaMovement(setEntityMotionPacket.getMovement());
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {

@@ -123,11 +123,27 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
                 .addLast("encoder", new ExternalServerPacketEncoder())
                 .addLast("packet_handler", new ExternalServerPacketHandler(this));
 
+        // Minecraft stops reading after the terminal handshake packet until the next protocol is configured
+        // (ProtocolSwapHandler, since 1.20.5), resume reading for our own protocol
+        channel.config().setAutoRead(true);
+
         // And put it onto our own event loop
         if (MessageBootstrap.getEventLoopGroup() != channel.eventLoop().parent()) {
             if (SystemPropertyUtil.getBoolean("multipaper.netty.useOwnEventLoop", true)) {
+                final io.netty.channel.EventLoop originalEventLoop = channel.eventLoop();
                 channel.deregister().addListener((ChannelFutureListener) future -> {
-                    MessageBootstrap.getEventLoopGroup().register(future.channel()).sync();
+                    MessageBootstrap.getEventLoopGroup().register(future.channel()).addListener((ChannelFutureListener) registered -> {
+                        if (!registered.isSuccess()) {
+                            // Netty 4.2 refuses to move a channel between incompatible IO handlers; stay on Minecraft's event loop
+                            LOGGER.warn("Could not move the connection with {} to MultiPaper's event loop, staying on Minecraft's: {}", registered.channel().remoteAddress(), String.valueOf(registered.cause()));
+                            originalEventLoop.register(registered.channel()).addListener((ChannelFutureListener) reRegistered -> {
+                                if (!reRegistered.isSuccess()) {
+                                    LOGGER.error("Could not re-register the connection with " + reRegistered.channel().remoteAddress(), reRegistered.cause());
+                                    reRegistered.channel().close();
+                                }
+                            });
+                        }
+                    });
                 });
             } else {
                 LOGGER.info("Using Minecraft's event loop");

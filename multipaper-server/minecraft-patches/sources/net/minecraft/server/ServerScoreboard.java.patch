@@ -1,6 +1,62 @@
 --- a/net/minecraft/server/ServerScoreboard.java
 +++ b/net/minecraft/server/ServerScoreboard.java
-@@ -315,11 +_,24 @@
+@@ -60,6 +_,10 @@
+                         Optional.ofNullable(score.numberFormat())
+                     )
+                 );
++        // MultiPaper start - also sync scores of objectives that aren't displayed
++        } else {
++            this.multiPaperSyncToExternal(new ClientboundSetScorePacket(scoreHolder.getScoreboardName(), objective.getName(), score.value(), Optional.ofNullable(score.display()), Optional.ofNullable(score.numberFormat())));
++        // MultiPaper end
+         }
+ 
+         this.setDirty();
+@@ -83,6 +_,8 @@
+         super.onPlayerScoreRemoved(scoreHolder, objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundResetScorePacket(scoreHolder.getScoreboardName(), objective.getName())); // CraftBukkit
++        } else { // MultiPaper - also sync objectives that aren't displayed
++            this.multiPaperSyncToExternal(new ClientboundResetScorePacket(scoreHolder.getScoreboardName(), objective.getName())); // MultiPaper
+         }
+ 
+         this.setDirty();
+@@ -105,7 +_,10 @@
+                 this.broadcastAll(new ClientboundSetDisplayObjectivePacket(slot, objective)); // CraftBukkit
+             } else {
+                 this.startTrackingObjective(objective);
++                this.multiPaperSyncToExternal(new ClientboundSetDisplayObjectivePacket(slot, objective)); // MultiPaper - startTrackingObjective only tells local players
+             }
++        } else if (displayObjective != null) {
++            this.multiPaperSyncToExternal(new ClientboundSetDisplayObjectivePacket(slot, null)); // MultiPaper - clearing a display slot
+         }
+ 
+         this.setDirty();
+@@ -164,6 +_,7 @@
+     @Override
+     public void onObjectiveAdded(Objective objective) {
+         super.onObjectiveAdded(objective);
++        this.multiPaperSyncToExternal(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_ADD)); // MultiPaper - vanilla only sends displayed objectives
+         this.setDirty();
+     }
+ 
+@@ -172,6 +_,8 @@
+         super.onObjectiveChanged(objective);
+         if (this.trackedObjectives.contains(objective)) {
+             this.broadcastAll(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // CraftBukkit
++        } else { // MultiPaper - also sync objectives that aren't displayed
++            this.multiPaperSyncToExternal(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_CHANGE)); // MultiPaper
+         }
+ 
+         this.setDirty();
+@@ -180,6 +_,7 @@
+     @Override
+     public void onObjectiveRemoved(Objective objective) {
+         super.onObjectiveRemoved(objective);
++        this.multiPaperSyncToExternal(new ClientboundSetObjectivePacket(objective, ClientboundSetObjectivePacket.METHOD_REMOVE)); // MultiPaper - stopTrackingObjective only tells local players
+         if (this.trackedObjectives.contains(objective)) {
+             this.stopTrackingObjective(objective);
+         }
+@@ -315,11 +_,29 @@
      }
      // CraftBukkit start - Send to players
      private void broadcastAll(Packet<?> packet) {
@@ -12,9 +68,15 @@
                  serverPlayer.connection.send(packet);
              }
          }
+-    }
 +
-+        // MultiPaper start - Only sync the main scoreboard for now
-+        if (mainScoreboard && puregero.multipaper.config.MultiPaperConfiguration.get().syncSettings.syncScoreboards && !puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket.updating) {
++        if (mainScoreboard) this.multiPaperSyncToExternal(packet); // MultiPaper
++    }
++
++    // MultiPaper start - Only sync the main scoreboard for now
++    private void multiPaperSyncToExternal(Packet<?> packet) {
++        if (org.bukkit.Bukkit.getScoreboardManager() == null || this != ((org.bukkit.craftbukkit.scoreboard.CraftScoreboard) org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard()).getHandle()) return;
++        if (puregero.multipaper.config.MultiPaperConfiguration.get().syncSettings.syncScoreboards && !puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket.updating) {
 +            if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetObjectivePacket setObjectivePacket) {
 +                net.minecraft.world.scores.Objective objective = this.getObjective(setObjectivePacket.getObjectiveName());
 +                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket(null, objective != null ? objective.getCriteria() : null, packet));
@@ -22,7 +84,7 @@
 +                puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(new puregero.multipaper.externalserverprotocol.ScoreboardUpdatePacket(null, packet));
 +            }
 +        }
-+        // MultiPaper end
-     }
++    }
++    // MultiPaper end
      // CraftBukkit end
  }

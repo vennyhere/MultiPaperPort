@@ -511,7 +511,7 @@ public class MultiPaper {
     }
 
     public static DataInputStream readUid(String world) throws IOException {
-        return getConnection().sendAndAwaitReply(new ReadUidMessage(world), DataMessageReply.class).thenApply(message -> new DataInputStream(new ByteArrayInputStream(message.data))).join();
+        return getConnection().sendAndAwaitReply(new ReadUidMessage(world), DataMessageReply.class).thenApply(message -> message.data == null || message.data.length == 0 ? null : new DataInputStream(new ByteArrayInputStream(message.data))).join(); // null when the master has no uid for this world yet
     }
 
     public static void writeUid(String world, byte[] data) throws IOException {

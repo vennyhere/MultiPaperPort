@@ -110,6 +110,28 @@ public class ExternalPlayer extends ServerPlayer {
             return true;
         }
 
+        // There is no netty channel behind an external player, packets are forwarded to the player's own server in
+        // send(). Paper flushes, ticks and disconnects every player's connection, so these must not touch the channel.
+        @Override
+        public void flushChannel() {
+            // Nothing to flush
+        }
+
+        @Override
+        public void tick() {
+            // Nothing to tick
+        }
+
+        @Override
+        public void enableAutoRead() {
+            // No channel to read from
+        }
+
+        @Override
+        public void disconnect(net.minecraft.network.DisconnectionDetails disconnectionDetails) {
+            // The player's own server owns the real connection; the external player is removed by PlayerRemovePacket
+        }
+
         @Override
         public void send(Packet<?> packet, @Nullable io.netty.channel.ChannelFutureListener sendListener, boolean flush) {
             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)

@@ -273,14 +273,17 @@
          // CraftBukkit start
          if (this.player.getAbilities().mayfly && this.player.getAbilities().flying != packet.isFlying()) {
              PlayerToggleFlightEvent event = new PlayerToggleFlightEvent(this.player.getBukkitEntity(), packet.isFlying());
-@@ -3641,6 +_,7 @@
+@@ -3641,8 +_,9 @@
          }
          // Paper end - do not accept invalid information
          boolean isModelPartShown = this.player.isModelPartShown(PlayerModelPart.HAT);
 +        puregero.multipaper.MultiPaperPlayerHandler.handleClientInformation(this.player, packet); // MultiPaper
          this.player.updateOptions(packet.information());
-         this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper
+-        this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper
++        if (this.connection.channel != null) this.connection.channel.attr(io.papermc.paper.adventure.PaperAdventure.LOCALE_ATTRIBUTE).set(net.kyori.adventure.translation.Translator.parseLocale(packet.information().language())); // Paper // MultiPaper - external players have no channel
          if (this.player.isModelPartShown(PlayerModelPart.HAT) != isModelPartShown) {
+             this.server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_HAT, this.player));
+         }
 @@ -3751,6 +_,7 @@
                          .broadcastAll(
                              new ClientboundPlayerInfoUpdatePacket(EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.INITIALIZE_CHAT), List.of(this.player)), this.player // Paper - Use single player info update packet on join
