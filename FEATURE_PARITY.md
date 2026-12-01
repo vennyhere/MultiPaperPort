@@ -1,5 +1,9 @@
 # MultiPaper 1.21.11 — Upstream Feature Parity Checklist
 
+**2026-12-01:** 159 upstream patches (150 server, 9 API). 11 server patches are obsolete, leaving 148.
+148/148 are ported and compile; 14/148 are VERIFIED by an executed test, and only for their basic path.
+No automated audit yet checks every upstream hunk against the new tree.
+
 Source of truth: upstream MultiPaper `main` (1.20.1, Purpur `f6fd5f6b`), patches preserved in `legacy/patches-1.20.1/`.
 Each upstream patch is one feature row. Status values:
 
@@ -40,30 +44,30 @@ Each upstream patch is one feature row. Status values:
 | 0004 | MultiPaper Metrics | 1 | 0 | 3 | PORTED | |
 | 0005 | Paper config changes | 1 | 0 | 1 | OBSOLETE | |
 | 0006 | Store the known entity | 1 | 0 | 4 | PORTED | |
-| 0007 | Add MultiPaperConnection | 6 | 3 | 172 | PORTED | |
+| 0007 | Add MultiPaperConnection | 6 | 3 | 172 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0008 | Add sendTickTime | 2 | 0 | 5 | PORTED | |
-| 0009 | Add peer to peer connection | 18 | 11 | 651 | PORTED | |
+| 0009 | Add peer to peer connection | 18 | 11 | 651 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0010 | Add zstd compression | 6 | 2 | 73 | PORTED | |
 | 0011 | Subscribe to worlds | 6 | 1 | 51 | PORTED | |
-| 0012 | Add player syncing between servers | 18 | 6 | 605 | PORTED | |
+| 0012 | Add player syncing between servers | 18 | 6 | 605 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0013 | Add servers | 3 | 1 | 66 | PORTED | |
-| 0014 | Forward packets to the real player | 5 | 1 | 128 | PORTED | |
+| 0014 | Forward packets to the real player | 5 | 1 | 128 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0015 | Dont load or send chunk for external players | 2 | 0 | 5 | PORTED | |
-| 0016 | Add chunk syncing | 39 | 7 | 1329 | PORTED | |
+| 0016 | Add chunk syncing | 39 | 7 | 1329 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0017 | Add mpdebug | 3 | 1 | 89 | PORTED | |
 | 0018 | Sync level.dat | 2 | 0 | 38 | PORTED | |
-| 0019 | Sync json files | 16 | 8 | 520 | PORTED | |
-| 0020 | Sync player files | 8 | 0 | 104 | PORTED | |
+| 0019 | Sync json files | 16 | 8 | 520 | VERIFIED | basic path only, see TEST_RESULTS.md |
+| 0020 | Sync player files | 8 | 0 | 104 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0021 | Sync world uuid | 2 | 0 | 40 | PORTED | |
 | 0022 | Sync data files | 5 | 0 | 83 | PORTED | |
 | 0023 | Acknowledge block changes for external players | 3 | 1 | 28 | PORTED | |
-| 0024 | Sync player inventories between servers | 15 | 4 | 621 | PORTED | |
+| 0024 | Sync player inventories between servers | 15 | 4 | 621 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0025 | Sync enderchests | 4 | 1 | 78 | PORTED | |
-| 0026 | Sync time | 7 | 1 | 66 | PORTED | |
-| 0027 | Sync entities | 35 | 9 | 1422 | PORTED | |
+| 0026 | Sync time | 7 | 1 | 66 | VERIFIED | basic path only, see TEST_RESULTS.md |
+| 0027 | Sync entities | 35 | 9 | 1422 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0028 | Interact with external entities | 8 | 3 | 203 | PORTED | |
 | 0029 | Sync ender dragon fight | 4 | 1 | 74 | PORTED | |
-| 0030 | Hurt external entities | 7 | 2 | 200 | PORTED | |
+| 0030 | Hurt external entities | 7 | 2 | 200 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0031 | Sync attack strength | 4 | 1 | 55 | PORTED | |
 | 0032 | Take control of external chunks to ensure a redstone | 7 | 1 | 154 | PORTED | |
 | 0033 | Sync hoppers | 7 | 4 | 305 | PORTED | |
@@ -73,13 +77,13 @@ Each upstream patch is one feature row. Status values:
 | 0037 | Add MultiPaper API | 12 | 4 | 397 | PORTED | |
 | 0038 | Sync hunger | 5 | 1 | 58 | PORTED | |
 | 0039 | Sync potion effects | 5 | 2 | 111 | PORTED | |
-| 0040 | Sync gamerules | 4 | 1 | 51 | PORTED | |
+| 0040 | Sync gamerules | 4 | 1 | 51 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0041 | Forward sign editing | 2 | 1 | 20 | PORTED | |
 | 0042 | Manually check if external entities are in water | 1 | 0 | 60 | PORTED | |
 | 0043 | Sync advancements in real time | 3 | 1 | 51 | PORTED | |
 | 0044 | Use target UUID when saving conduits | 1 | 0 | 1 | OBSOLETE | |
 | 0045 | Ensure Villager getOffers is run on the main thread | 1 | 0 | 3 | PORTED | |
-| 0046 | Sync weather | 4 | 2 | 79 | PORTED | |
+| 0046 | Sync weather | 4 | 2 | 79 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0047 | Sync statistics | 5 | 2 | 119 | PORTED | |
 | 0048 | Sync experience | 5 | 1 | 82 | PORTED | |
 | 0049 | Revert Paper s Block Enderpearl Travel Exploit to fi | 1 | 0 | 1 | PORTED | |
@@ -117,7 +121,7 @@ Each upstream patch is one feature row. Status values:
 | 0081 | Sync difficulty | 3 | 1 | 41 | PORTED | |
 | 0082 | Take control of external chunks when extending pisto | 1 | 0 | 24 | PORTED | |
 | 0083 | Add add plugin dir command line option | 2 | 0 | 19 | OBSOLETE | |
-| 0084 | Sync scoreboards | 4 | 1 | 191 | PORTED | |
+| 0084 | Sync scoreboards | 4 | 1 | 191 | VERIFIED | basic path only, see TEST_RESULTS.md |
 | 0085 | Save Bukkit MapCanvas | 1 | 0 | 1 | PORTED | |
 | 0086 | Sync whitelist toggle | 3 | 1 | 34 | PORTED | |
 | 0087 | Update external player spam counters | 2 | 0 | 35 | PORTED | |

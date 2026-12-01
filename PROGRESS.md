@@ -1,24 +1,29 @@
 # Progress
 
-Overall completion: 22%
-Build status: Master PASS / Server FAIL (hook porting in progress, owned classes not yet adapted)
-Feature parity: 0% verified (server hooks for all 150 patches hand-ported; owned classes, API patches and compile pending)
-Tests passed: 0/0
+Overall completion: 60% (plain average of: build 100, patches ported 100, patches verified 9, acceptance areas passed 31)
+Build status: PASS
+Feature parity: 9% verified by tests (14/148); 148/148 ported and compiling, not yet audited hunk by hunk
+Tests passed: 61/61 automated checks (12 of 39 acceptance areas pass, 4 partial, 23 not tested)
 
-## Done (2026-11-30)
-- Upstream analysed: 150 server patches, 9 API patches, Master, protocol (~25k patch lines).
-- Backup branch `upstream-1.20.1-backup`; working branch `ver/1.21.11`; legacy patches in `legacy/patches-1.20.1/`.
-- Build: paperweight-patcher 2.0.0-beta.19 fork of Purpur ver/1.21.11 (f57bd865), Gradle 9.2.0, Java 21.
-- Master + protocol compile (Netty 4.2.7, SnakeYAML 2.5). Jar: MultiPaper-Master/build/libs/multipaper-master-2.12.3-all.jar
-- MultiPaper-owned classes (129 files) staged in `multipaper-server/src/main/java/puregero` and `multipaper-api/src/main/java/puregero` (still 1.20.1 APIs).
-- Hooks hand-ported (see porting/files-done.txt, persisted as patches in multipaper-server/minecraft-patches + paper-patches):
-  chunk system on Moonrise (master-backed RegionFileStorage, event-based IO in MoonriseRegionFileIO, NewChunkHolder
-  ownership fields, unloadChunkNowNoSave, transient entities on master, main-thread managedBlock while waiting on master),
-  ChunkHolder block sync, ServerChunkCache ownership/locking, LevelTicks tick freezing (ScheduledTick record->class),
-  chunk load/unload callbacks, SerializableChunkData (entitiesToLoad/blockEntitiesToLoad, shouldSave, writeForMultiPaper),
-  ChunkMap tracker sync, ServerEntity, ServerLevel, ServerPlayer, Entity, ServerGamePacketListenerImpl, PlayerList,
-  login registration with master (now in PrepareSpawnTask + Connection), MinecraftServer tick/stop hooks, configs,
-  commands, branding, WorldBorder, BlockEntity, pistons partially.
+## State (2026-12-01)
+- Server, API and Master compile. Jars in `dist/` are the builds used in the 61/61 run.
+- Test environment in `D:\Serversd\Servers` (see its README.md).
+- Rebuild and redeploy: stop the servers, then `bash tools/rebuild-jar.sh` (or `tools\cycle.ps1`).
+
+## Fixed by testing (runtime bugs the compile did not show)
+Early bootstrap from a netty thread; command registration order; peer handshake read stall; external player
+connections without a netty channel; tracker crash in unloaded chunks; ender chest NPE; position sync packet;
+ImposterProtoChunk serialisation; undisplayed scoreboard sync; two deadlocks between servers; chunk generation
+crash (cause inferred from the crash report: forced chunk unload during generation; not seen since the fix);
+stale blocks shown to players.
+
+## Known open items
+- Many entity chunk requests time out and fall back to the Master ("sent us an empty entities",
+  "Timed out reading ... entities"; about 250 warnings per server in the 16:06 run). Tests pass, but it costs
+  latency; one 200 ms test took 6.3 s to deliver an item. Investigate first.
+- Deferred forced chunk unload needs ownership-transfer stress tests.
+- One bot join failed with ECONNRESET right after the test proxy started (not diagnosed).
+- The player list header is sent before the play login packet.
 
 ## IMPORTANT workflow notes (read before touching anything)
 - NEVER run `applyAllPatches`/`applyAllServerPatches` with uncommitted edits in the generated repos
@@ -30,14 +35,9 @@ Tests passed: 0/0
 - `python tools/hunks_for.py <path-substring>` prints every legacy hunk for a target file.
 
 ## Next steps (resume here)
-1. DONE 2026-11-30: all 141 hooked upstream files processed (porting/files-done.txt, 125 patch files saved).
-2. Adapt owned classes (`multipaper-server/src/main/java/puregero`) to 1.21.11 + items in `porting/owned-todo.md`.
-3. `./gradlew :multipaper-server:compileJava`, fix errors; then API patches (legacy api/*.patch -> multipaper-api/paper-patches).
-4. `./gradlew createMojmapPaperclipJar`, copy jars to dist/, set up D:\Serversd\Servers, run tests.
-5. Write a coverage checker: every '+' line with 'MultiPaper' in legacy hunks must map to code in the new tree.
-
-## State at end of session 1 (2026-11-30)
-- All server hooks ported (uncompiled). API hunks applied to paper-api (generated repo, committed, NOT yet rebuilt into patches:
-  run `./gradlew rebuildPaperApiFilePatches` after squashing into the "multipaper paperApi File Patches" commit).
-- `:multipaper-api:compileJava` has 1 error left: paper-api Player.java ~line 621 "cannot find symbol" (likely missing import, e.g. @NotNull/@Nullable in the MultiPaper block).
-- Next: fix that, compile server, adapt owned classes per porting/owned-todo.md.
+1. Investigate the entity request timeouts above.
+2. Add tests for the NOT TESTED / PARTIAL areas in TEST_RESULTS.md (ownership and handoff, PvP/knockback,
+   projectiles and pearls, block entities, ender chest, redstone, vehicles, dimensions, Master restart,
+   duplication, soak and memory).
+3. Write the coverage checker: every '+' MultiPaper line in `legacy/patches-1.20.1` maps to the new tree.
+4. Check a real online-mode login through Velocity (needs a Minecraft account).
