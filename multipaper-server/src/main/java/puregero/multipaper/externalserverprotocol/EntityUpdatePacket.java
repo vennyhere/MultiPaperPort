@@ -48,10 +48,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
         world = in.readUUID();
         uuid = in.readUUID();
 
-        ByteBuf buf = Unpooled.wrappedBuffer(in.readByteArray());
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        int packetId = friendlyByteBuf.readVarInt();
-        packet = ConnectionProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, packetId, friendlyByteBuf);
+        packet = puregero.multipaper.util.PacketSerializer.readClientbound(in.readByteArray());
         this.chunkPos = in.readLong();
     }
 
@@ -60,15 +57,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
         out.writeUUID(world);
         out.writeUUID(uuid);
 
-        ConnectionProtocol protocol = ConnectionProtocol.getProtocolForPacket(packet);
-        Integer id = protocol.getPacketId(PacketFlow.CLIENTBOUND, packet);
-        ByteBuf buf = Unpooled.buffer();
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.writeVarInt(id);
-        threadsWritingUpdatePackets.add(Thread.currentThread().getId());
-        packet.write(friendlyByteBuf);
-        threadsWritingUpdatePackets.remove(Thread.currentThread().getId());
-        out.writeByteArray(buf.array());
+        out.writeByteArray(puregero.multipaper.util.PacketSerializer.writeClientbound(packet));
         out.writeLong(this.chunkPos);
     }
 

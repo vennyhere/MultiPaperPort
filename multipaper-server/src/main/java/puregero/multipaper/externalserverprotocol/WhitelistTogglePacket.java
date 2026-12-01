@@ -33,7 +33,7 @@ public class WhitelistTogglePacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             updatingWhitelistToggle = true;
-            MinecraftServer.getServer().getPlayerList().setUsingWhiteList(whitelistEnabled);
+            MinecraftServer.getServer().setUsingWhitelist(whitelistEnabled);
             updatingWhitelistToggle = false;
         });
     }

@@ -54,7 +54,7 @@ public class DeopPlayerPacket extends ExternalServerPacket {
             if (player != null) {
                 player.setOp(false);
             } else {
-                MinecraftServer.getServer().getPlayerList().getOps().remove(new GameProfile(uuid, name));
+                MinecraftServer.getServer().getPlayerList().getOps().remove(new net.minecraft.server.players.NameAndId(uuid, name));
             }
             handlingPacket = false;
         });

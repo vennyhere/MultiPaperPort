@@ -37,8 +37,19 @@ public class MultiPaperVersionFetcher implements VersionFetcher {
 
     @Nonnull
     @Override
+    public Component getVersionMessage() {
+        final io.papermc.paper.ServerBuildInfo buildInfo = io.papermc.paper.ServerBuildInfo.buildInfo();
+        final String versionInfo = buildInfo.buildNumber().isPresent() ? String.valueOf(buildInfo.buildNumber().getAsInt()) : buildInfo.gitCommit().orElse("unknown");
+        final Component updateMessage = getUpdateStatusMessage("PureGero/MultiPaper", GITHUB_BRANCH_NAME, versionInfo);
+        final Component history = getHistory();
+
+        return history != null ? Component.textOfChildren(updateMessage, Component.newline(), history) : updateMessage;
+    }
+
+    @Override
     public Component getVersionMessage(@Nonnull String serverVersion) {
         String[] parts = serverVersion.split("[-\\s]");
+        if (parts.length < 3) return this.getVersionMessage();
         final Component updateMessage = getUpdateStatusMessage("PureGero/MultiPaper", GITHUB_BRANCH_NAME, parts[2]);
         final Component history = getHistory();
 

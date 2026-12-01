@@ -37,10 +37,7 @@ public class PlayerActionOnEntityPacket extends ExternalServerPacket {
         this.uuid = in.readUUID();
         this.entityUuid = in.readUUID();
 
-        ByteBuf buf = Unpooled.wrappedBuffer(in.readByteArray());
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        int packetId = friendlyByteBuf.readVarInt();
-        action = (Packet<ServerGamePacketListener>) ConnectionProtocol.PLAY.createPacket(PacketFlow.SERVERBOUND, packetId, friendlyByteBuf);
+        action = (Packet<ServerGamePacketListener>) puregero.multipaper.util.PacketSerializer.readServerbound(in.readByteArray());
     }
 
     @Override
@@ -48,13 +45,7 @@ public class PlayerActionOnEntityPacket extends ExternalServerPacket {
         out.writeUUID(uuid);
         out.writeUUID(entityUuid);
 
-        ConnectionProtocol protocol = ConnectionProtocol.getProtocolForPacket(action);
-        Integer id = protocol.getPacketId(PacketFlow.SERVERBOUND, action);
-        ByteBuf buf = Unpooled.buffer();
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.writeVarInt(id);
-        action.write(friendlyByteBuf);
-        out.writeByteArray(buf.array());
+        out.writeByteArray(puregero.multipaper.util.PacketSerializer.writeServerbound(action));
     }
 
     @Override

@@ -49,11 +49,7 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
         String criteria = in.readUtf();
         this.criteria = criteria.isEmpty() ? null : criteria;
 
-        byte[] bytes = in.readByteArray();
-        ByteBuf buf = Unpooled.wrappedBuffer(bytes);
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        int packetId = friendlyByteBuf.readVarInt();
-        packet = ConnectionProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, packetId, friendlyByteBuf);
+        packet = puregero.multipaper.util.PacketSerializer.readClientbound(in);
     }
 
     @Override
@@ -62,13 +58,7 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
 
         out.writeUtf(criteria == null ? "" : criteria);
 
-        ConnectionProtocol protocol = ConnectionProtocol.getProtocolForPacket(packet);
-        Integer id = protocol.getPacketId(PacketFlow.CLIENTBOUND, packet);
-        ByteBuf buf = Unpooled.buffer();
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.writeVarInt(id);
-        packet.write(friendlyByteBuf);
-        out.writeByteArray(buf.array());
+        puregero.multipaper.util.PacketSerializer.writeClientbound(out, packet);
     }
 
     @Override
@@ -86,6 +76,8 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
                 handle(scoreboard, setPlayerTeamPacket);
             } else if (packet instanceof ClientboundSetScorePacket setScorePacket) {
                 handle(scoreboard, setScorePacket);
+            } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundResetScorePacket resetScorePacket) {
+                handle(scoreboard, resetScorePacket);
             } else if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
                 handle(scoreboard, criteria, setObjectivePacket);
             } else if (packet instanceof ClientboundSetDisplayObjectivePacket setDisplayObjectivePacket) {
@@ -125,8 +117,8 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
             ClientboundSetPlayerTeamPacket.Parameters parameters = setPlayerTeamPacket.getParameters().get();
             team.setDisplayName(parameters.getDisplayName());
             team.unpackOptions(team.packOptions());
-            team.setNameTagVisibility(Team.Visibility.byName(parameters.getNametagVisibility()));
-            team.setCollisionRule(Team.CollisionRule.byName(parameters.getCollisionRule()));
+            team.setNameTagVisibility(parameters.getNametagVisibility());
+            team.setCollisionRule(parameters.getCollisionRule());
             team.setColor(parameters.getColor());
             team.setPlayerPrefix(parameters.getPlayerPrefix());
             team.setPlayerSuffix(parameters.getPlayerSuffix());
@@ -134,13 +126,22 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
     }
 
     private void handle(ServerScoreboard scoreboard, ClientboundSetScorePacket setScorePacket) {
-        Objective objective = scoreboard.getObjective(setScorePacket.getObjectiveName());
+        Objective objective = scoreboard.getObjective(setScorePacket.objectiveName());
+        if (objective == null) return;
 
-        if (setScorePacket.getMethod() == ServerScoreboard.Method.CHANGE) {
-            Score score = scoreboard.getOrCreatePlayerScore(setScorePacket.getOwner(), objective);
-            score.setScore(setScorePacket.getScore());
-        } else if (setScorePacket.getMethod() == ServerScoreboard.Method.REMOVE) {
-            scoreboard.resetPlayerScore(setScorePacket.getOwner(), objective);
+        net.minecraft.world.scores.ScoreAccess score = scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(setScorePacket.owner()), objective);
+        score.set(setScorePacket.score());
+        score.display(setScorePacket.display().orElse(null));
+        score.numberFormatOverride(setScorePacket.numberFormat().orElse(null));
+    }
+
+    private void handle(ServerScoreboard scoreboard, net.minecraft.network.protocol.game.ClientboundResetScorePacket resetScorePacket) {
+        net.minecraft.world.scores.ScoreHolder holder = net.minecraft.world.scores.ScoreHolder.forNameOnly(resetScorePacket.owner());
+        if (resetScorePacket.objectiveName() == null) {
+            scoreboard.resetAllPlayerScores(holder);
+        } else {
+            Objective objective = scoreboard.getObjective(resetScorePacket.objectiveName());
+            if (objective != null) scoreboard.resetSinglePlayerScore(holder, objective);
         }
     }
 
@@ -149,12 +150,13 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
         ObjectiveCriteria objectiveCriteria = criteria == null ? null : ObjectiveCriteria.byName(criteria).get();
 
         if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD && objective == null) {
-            objective = scoreboard.addObjective(setObjectivePacket.getObjectiveName(), objectiveCriteria, setObjectivePacket.getDisplayName(), setObjectivePacket.getRenderType());
+            objective = scoreboard.addObjective(setObjectivePacket.getObjectiveName(), objectiveCriteria, setObjectivePacket.getDisplayName(), setObjectivePacket.getRenderType(), false, setObjectivePacket.getNumberFormat().orElse(null));
         } else if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_REMOVE) {
             scoreboard.removeObjective(objective);
         } if (setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_CHANGE || setObjectivePacket.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD) {
             objective.setDisplayName(setObjectivePacket.getDisplayName());
             objective.setRenderType(setObjectivePacket.getRenderType());
+            objective.setNumberFormat(setObjectivePacket.getNumberFormat().orElse(null));
         }
     }
 

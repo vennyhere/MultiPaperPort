@@ -46,10 +46,7 @@ public class SendPacketPacket extends ExternalServerPacket {
         }
 
         byte[] bytes = in.readByteArray();
-        ByteBuf buf = Unpooled.wrappedBuffer(bytes);
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        int packetId = friendlyByteBuf.readVarInt();
-        packet = ConnectionProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, packetId, friendlyByteBuf);
+        packet = puregero.multipaper.util.PacketSerializer.readClientbound(bytes);
     }
 
     @Override
@@ -59,13 +56,7 @@ public class SendPacketPacket extends ExternalServerPacket {
             out.writeUUID(uuid);
         }
 
-        ConnectionProtocol protocol = ConnectionProtocol.getProtocolForPacket(packet);
-        Integer id = protocol.getPacketId(PacketFlow.CLIENTBOUND, packet);
-        ByteBuf buf = Unpooled.buffer();
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.writeVarInt(id);
-        packet.write(friendlyByteBuf);
-        out.writeByteArray(buf.array());
+        out.writeByteArray(puregero.multipaper.util.PacketSerializer.writeClientbound(packet));
     }
 
     @Override

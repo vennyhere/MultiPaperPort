@@ -37,24 +37,14 @@ public class SendUpdatePacket extends ExternalServerPacket {
         world = in.readUUID();
 
         byte[] bytes = in.readByteArray();
-        ByteBuf buf = Unpooled.wrappedBuffer(bytes);
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.maxNbtSize = Long.MAX_VALUE;
-        int packetId = friendlyByteBuf.readVarInt();
-        packet = ConnectionProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, packetId, friendlyByteBuf);
+        packet = puregero.multipaper.util.PacketSerializer.readClientbound(bytes);
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(world);
 
-        ConnectionProtocol protocol = ConnectionProtocol.getProtocolForPacket(packet);
-        Integer id = protocol.getPacketId(PacketFlow.CLIENTBOUND, packet);
-        ByteBuf buf = Unpooled.buffer();
-        FriendlyByteBuf friendlyByteBuf = new FriendlyByteBuf(buf);
-        friendlyByteBuf.writeVarInt(id);
-        packet.write(friendlyByteBuf);
-        out.writeByteArray(buf.array());
+        out.writeByteArray(puregero.multipaper.util.PacketSerializer.writeClientbound(packet));
     }
 
     @Override
