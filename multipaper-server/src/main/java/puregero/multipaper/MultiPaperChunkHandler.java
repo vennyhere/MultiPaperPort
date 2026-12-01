@@ -164,14 +164,14 @@ public class MultiPaperChunkHandler {
                     try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(existingBlockEntity.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
                         existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), update.getTag()));
                     }
-                    holder.vanillaChunkHolder.blockChanged(update.getPos());
+                    level.getChunkSource().blockChanged(update.getPos()); // also queues the chunk for broadcasting
                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
                     puregero.multipaper.MultiPaperScheduler.runLater(1, () -> handleBlockUpdate(world, packet, depth + 1));
                 } else {
                     blockUpdateChunk.removeBlockEntity(update.getPos());
                     blockUpdateChunk.setBlockEntityNbt(update.getTag());
                     blockUpdateChunk.getBlockEntity(update.getPos());
-                    holder.vanillaChunkHolder.blockChanged(update.getPos());
+                    level.getChunkSource().blockChanged(update.getPos()); // also queues the chunk for broadcasting
                 }
             }
         } else if (blockUpdateChunk != null) {
@@ -218,7 +218,7 @@ public class MultiPaperChunkHandler {
 
     private static void setBlock(LevelChunk chunk, BlockPos pos, BlockState blockState) {
         BlockState oldState = chunk.setBlockState(pos, blockState, EXTERNAL_UPDATE_FLAGS);
-        holder.vanillaChunkHolder.blockChanged(pos);
+        chunk.level.getChunkSource().blockChanged(pos); // also queues the chunk for broadcasting
 
         if (oldState != null && blockState != oldState && (blockState.getLightBlock() != oldState.getLightBlock() || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {
             net.minecraft.util.profiling.Profiler.get().push("queueCheckLightExternalUpdate");

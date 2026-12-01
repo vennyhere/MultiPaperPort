@@ -59,9 +59,10 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
                 connection.send(new SendEntitiesPacket(world, cx, cz, null));
                 return;
             }
-            puregero.multipaper.MultiPaperScheduler.runLater(() -> {
-                sendChunkLater(connection, world, cx, cz, depth + 1);
-            }, 1, "ExternalServerConnection-sendEntitiesLater");
+            // Retry without depending on server ticks: our main thread may itself be blocked on a sync chunk load that
+            // is waiting for the requester, so a tick-based retry would deadlock both servers.
+            java.util.concurrent.CompletableFuture.delayedExecutor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .execute(() -> sendChunkLater(connection, world, cx, cz, depth + 1));
         } else {
             try {
                 connection.send(new SendEntitiesPacket(level.getWorld().getName(), cx, cz, SendEntitiesPacket.getEntities(level, new ChunkPos(cx, cz), player -> {

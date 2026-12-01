@@ -45,6 +45,19 @@
      // generation status state
  
      /**
+@@ -674,6 +_,12 @@
+ 
+     private int totalNeighboursUsingThisChunk = 0;
+ 
++    // MultiPaper start - removing a holder that generation depends on crashes the chunk system
++    public boolean multiPaperIsUsedByGeneration() {
++        return this.totalNeighboursUsingThisChunk != 0 || this.generationTask != null;
++    }
++    // MultiPaper end
++
+     // holds schedule lock
+     public void addNeighbourUsingChunk() {
+         final int now = ++this.totalNeighboursUsingThisChunk;
 @@ -866,13 +_,14 @@
          return this.unloadState = (chunk != null || entityChunk != null || poiChunk != null) ? new UnloadState(this, chunk, entityChunk, poiChunk) : null;
      }

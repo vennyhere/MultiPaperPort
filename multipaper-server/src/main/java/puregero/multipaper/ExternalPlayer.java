@@ -152,6 +152,12 @@ public class ExternalPlayer extends ServerPlayer {
 
     @Override
     public void applyEffectsFromBlocks() {
+        // The old checkInsideBlocks only ran when the chunks were loaded. Without this guard an external player
+        // standing in a chunk we haven't loaded causes a sync load on the main thread, which can deadlock two servers.
+        net.minecraft.world.phys.AABB box = getBoundingBox().inflate(1.0);
+        if (!level().hasChunksAt(net.minecraft.util.Mth.floor(box.minX), net.minecraft.util.Mth.floor(box.minZ), net.minecraft.util.Mth.floor(box.maxX), net.minecraft.util.Mth.floor(box.maxZ))) {
+            return;
+        }
         super.applyEffectsFromBlocks();
     }
 

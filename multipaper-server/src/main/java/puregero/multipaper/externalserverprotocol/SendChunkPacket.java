@@ -112,17 +112,25 @@ public class SendChunkPacket extends ExternalServerPacket {
     }
 
     public static void forceChunkUnsafeUnload(String world, int cx, int cz) {
-        MultiPaper.runSync(() -> {
-            ChunkPos pos = new ChunkPos(cx, cz);
-            CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
-            if (craftWorld != null) {
-                ServerLevel level = craftWorld.getHandle();
-                NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
+        MultiPaper.runSync(() -> unloadWhenUnused(world, cx, cz, null, 0));
+    }
 
-                if (holder != null) {
-                    level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
-                }
+    private static void unloadWhenUnused(String world, int cx, int cz, NewChunkHolder expected, int attempt) {
+        ChunkPos pos = new ChunkPos(cx, cz);
+        CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
+        if (craftWorld == null) return;
+        ServerLevel level = craftWorld.getHandle();
+        NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
+        if (holder == null || (expected != null && holder != expected)) return;
+        if (holder.multiPaperIsUsedByGeneration()) {
+            // Neighbouring chunks are being generated using this chunk, wait for them to finish before removing it
+            if (attempt >= 600) {
+                LOGGER.warn("Gave up reloading chunk " + world + "," + cx + "," + cz + " as it is still in use by chunk generation");
+                return;
             }
-        });
+            puregero.multipaper.MultiPaperScheduler.runLater(1, () -> unloadWhenUnused(world, cx, cz, holder, attempt + 1));
+            return;
+        }
+        level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
     }
 }

@@ -49,3 +49,40 @@ $env:JAVA_HOME="C:\Program Files\Eclipse Adoptium\jdk-21.0.10.7-hotspot"
 - Paper LOCALE_ATTRIBUTE guard in ServerPlayer (0027): attribute is no longer set from ServerPlayer.
 - 0016 RegionFile.hasChunk/close hacks and ChunkMap "chunk status from disk": no local RegionFile objects
   are created any more because RegionFileStorage (moonrise$ read/write + read/write) redirects to the master.
+
+## Owned-class redesigns for 1.21.11 (session 2, 2026-12-01)
+- **Inventory sync**: armor/offhand moved from `Inventory` lists into `EntityEquipment` (1.21.5). `EquipmentFilter`
+  (hooked into `EntityEquipment.set`) exposes them as the old `armor` (feet, legs, chest, head) and `offhand`
+  components via `NonNullListFilter.ofView`, so the inter-server protocol keeps the 1.20 slot layout.
+  `MultiPaperItemListener` replaces the old `NonNullListFilter` reference stored on `ItemStack`.
+- **Items/entities/effects/raids/tick lists** are serialised with codecs (`ItemStack.OPTIONAL_CODEC`,
+  `MobEffectInstance.CODEC`, `Raid.MAP_CODEC`, `SavedTick` codecs) and `TagValueOutput`/`TagValueInput`
+  (`util/ItemNbt`, `util/EntityNbt`) because `save(CompoundTag)`/`load(CompoundTag)` no longer exist.
+- **Packets** between servers use the bound game protocol codecs (`util/PacketSerializer`), replacing
+  `ConnectionProtocol` ids + `Packet#write`. `PlayerActionPacket` accepts common serverbound packets
+  (client information moved to the common protocol).
+- **Peer handshake**: the `ClientIntentionPacket` is encoded with `HandshakeProtocols.SERVERBOUND`; the receiving
+  side must re-enable `autoRead` because `ProtocolSwapHandler` pauses reading after the terminal handshake packet.
+- **Damage**: CraftBukkit's static `entityDamage`/`blockDamage` were replaced by `DamageSource#eventEntityDamager`/
+  `eventBlockDamager`; `HurtEntityPacket` carries those, `DamageSourceSerializer` carries `knownCause`,
+  critical, scissors and stonecutter (sweep/melting/poison are now known causes). Damage is applied through
+  `hurtServer`.
+- **Respawn**: `PlayerRespawnPacket` now forwards the respawn arguments and the owning server runs
+  `PlayerList#respawn` itself (the respawn position is computed inside respawn since 1.21).
+- **Raids** no longer know their level; `Raid.multiPaperLevel` is set when the raid ticks or is created.
+- **Scheduling**: Paper removed `CraftScheduler#scheduleInternalTask` and `MCUtil.scheduleTask`;
+  `MultiPaperScheduler` runs delayed tasks at the end of each tick from `MultiPaper.tick()`.
+- **Light**: the old Starlight `lightQueue.getChunkFuture` is replaced by
+  `ServerLightQueue#multiPaperGetChunkFuture` (hook in Moonrise's `StarLightInterface`).
+- **Chunk transfer**: `SerializableChunkData.copyOf(level, chunk).write()` / `parse(...).read(...)` replace
+  `ChunkSerializer`; an `ImposterProtoChunk` is unwrapped before serialising.
+- **External block updates** use `UPDATE_SKIP_ON_PLACE | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS` (old
+  `setBlockState(pos, state, false, false)`): the owning server already ran the side effects.
+- **Tracker**: `MultiPaperInactiveTracker` drives Moonrise's `moonrise$tick(nearbyPlayers)`; Moonrise's tracker tick
+  skips entities without chunk data (external players standing in chunks this server hasn't loaded).
+- **Scoreboards**: besides the upstream `broadcastAll` hook, objectives/scores that are not displayed are synced too
+  (vanilla only sends packets for displayed objectives, which left new objectives unsynced).
+- `MinecraftServer` is no longer touched from netty threads before bootstrap (`MultiPaper.minecraftServer`), and
+  MultiPaper's commands are registered after the plugin manager exists.
+- The fletching table check in `BlockBehaviour` was dropped: 1.21.11 has no `FletchingTableBlock` and the table has
+  no menu.
