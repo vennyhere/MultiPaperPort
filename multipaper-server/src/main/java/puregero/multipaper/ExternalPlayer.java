@@ -2,12 +2,11 @@ package puregero.multipaper;
 
 import com.mojang.authlib.GameProfile;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.Connection;
-import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -18,7 +17,6 @@ import org.apache.logging.log4j.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.craftbukkit.CraftWorld;
-import org.bukkit.craftbukkit.event.CraftEventFactory;
 import puregero.multipaper.config.MultiPaperConfiguration;
 import puregero.multipaper.externalserverprotocol.EntityUpdatePacket;
 import puregero.multipaper.externalserverprotocol.HurtEntityPacket;
@@ -41,23 +39,23 @@ public class ExternalPlayer extends ServerPlayer {
     public boolean updatingData = false;
 
     public static ExternalPlayer create(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, String advancements, String stats, int entityId) {
-        loadedAdvancements.put(gameProfile.getId(), advancements);
-        loadedStats.put(gameProfile.getId(), stats);
+        loadedAdvancements.put(gameProfile.id(), advancements);
+        loadedStats.put(gameProfile.id(), stats);
         return new ExternalPlayer(externalServerConnection, gameProfile, world, x, y, z, yaw, pitch, gamemode, address, saveData, entityId);
     }
 
     public ExternalPlayer(ExternalServerConnection externalServerConnection, GameProfile gameProfile, String world, double x, double y, double z, float yaw, float pitch, GameType gamemode, InetSocketAddress address, CompoundTag saveData, int entityId) {
-        super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile);
+        super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile, net.minecraft.server.level.ClientInformation.createDefault());
+        final MinecraftServer server = MinecraftServer.getServer();
         MultiPaperInventoryHandler.updatingInventory = true;
-        this.load(saveData);
+        try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(this.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
+            this.load(net.minecraft.world.level.storage.TagValueInput.create(reporter, server.registryAccess(), saveData));
+        }
         MultiPaperInventoryHandler.updatingInventory = false;
 
         if (MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
             setId(entityId);
-            if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) persistentEntityIds.put(gameProfile.getId(), getId());// MultiPaper - persistent entity ids for players across servers
-            // Update cache hast sets with our new entity id
-            this.cachedSingleHashSet = new com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<>(this);
-            this.cachedSingleMobDistanceMap = new com.destroystokyo.paper.util.PooledHashSets.PooledObjectLinkedOpenHashSet<>(this);
+            if (MultiPaperConfiguration.get().syncSettings.persistentPlayerEntityIds) persistentEntityIds.put(gameProfile.id(), getId());// MultiPaper - persistent entity ids for players across servers
         }
 
         this.externalServerConnection = externalServerConnection;
@@ -65,13 +63,13 @@ public class ExternalPlayer extends ServerPlayer {
         this.isRealPlayer = true;
         this.valid = true;
         this.onGround = true;
-        connection = new ServerGamePacketListenerImpl(getServer(), new ExternalPlayerConnection(PacketFlow.CLIENTBOUND), this);
+        connection = new ServerGamePacketListenerImpl(server, new ExternalPlayerConnection(PacketFlow.CLIENTBOUND), this, net.minecraft.server.network.CommonListenerCookie.createInitial(gameProfile, false));
         setPos(x, y, z);
         setYRot(yaw);
         setXRot(pitch);
 
-        for (int i = 0; i < getServer().getPlayerList().players.size(); ++i) {
-            ServerPlayer entityplayer1 = getServer().getPlayerList().players.get(i);
+        for (int i = 0; i < server.getPlayerList().players.size(); ++i) {
+            ServerPlayer entityplayer1 = server.getPlayerList().players.get(i);
 
             if (!entityplayer1.getBukkitEntity().canSee(getBukkitEntity())) {
                 continue;
@@ -80,7 +78,7 @@ public class ExternalPlayer extends ServerPlayer {
             entityplayer1.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(this)));
         }
 
-        getServer().getPlayerList().addPlayer(this);
+        server.getPlayerList().addPlayer(this);
         ((ServerLevel) level()).addNewPlayer(this);
         sendPackets = false;
         containerMenu.transferTo(containerMenu, getBukkitEntity());
@@ -88,7 +86,7 @@ public class ExternalPlayer extends ServerPlayer {
         sendPackets = true;
         gameMode.changeGameModeForPlayer(gamemode);
         detectEquipmentUpdates();
-        this.server.getProfileCache().add(this.getGameProfile());
+        server.services().nameToIdCache().add(new net.minecraft.server.players.NameAndId(this.getGameProfile()));
     }
 
     @Override
@@ -96,7 +94,7 @@ public class ExternalPlayer extends ServerPlayer {
         // Don't tick
     }
 
-    private class ExternalPlayerConnection extends Connection {
+    private class ExternalPlayerConnection extends net.minecraft.network.Connection {
         public ExternalPlayerConnection(PacketFlow side) {
             super(side);
             this.address = ExternalPlayer.this.address;
@@ -113,7 +111,7 @@ public class ExternalPlayer extends ServerPlayer {
         }
 
         @Override
-        public void send(Packet<?> packet, @Nullable PacketSendListener packetsendlistener) {
+        public void send(Packet<?> packet, @Nullable io.netty.channel.ChannelFutureListener sendListener, boolean flush) {
             if (sendPackets && !(packet instanceof ClientboundPlayerAbilitiesPacket)
                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
                     && !(packet instanceof ClientboundCommandsPacket)
@@ -131,8 +129,8 @@ public class ExternalPlayer extends ServerPlayer {
     }
 
     @Override
-    public void checkInsideBlocks() {
-        super.checkInsideBlocks();
+    public void applyEffectsFromBlocks() {
+        super.applyEffectsFromBlocks();
     }
 
     @Override
@@ -144,10 +142,8 @@ public class ExternalPlayer extends ServerPlayer {
     }
 
     @Override
-    public boolean hurt(DamageSource source, float amount) {
-        externalServerConnection.send(new HurtEntityPacket(this, source, amount, CraftEventFactory.entityDamage, CraftEventFactory.blockDamage));
-        CraftEventFactory.entityDamage = null;
-        CraftEventFactory.blockDamage = null;
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        externalServerConnection.send(new HurtEntityPacket(this, source, amount));
         return true;
     }
 }

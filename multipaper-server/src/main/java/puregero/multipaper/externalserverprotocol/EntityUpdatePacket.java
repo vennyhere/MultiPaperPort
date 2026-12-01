@@ -93,7 +93,7 @@ public class EntityUpdatePacket extends ExternalServerPacket {
                     return;
                 }
 
-                ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+                puregero.multipaper.MultiPaperScheduler.runLater(() -> {
                     handleLater(connection, depth + 1);
                 }, 1, "EntityUpdatePacket-handleLaters");
                 return;

@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
-@@ -895,12 +_,51 @@
+@@ -895,12 +_,50 @@
          }
  
          public InteractionResult useItemOn(ItemStack stack, Level level, Player player, InteractionHand hand, BlockHitResult hitResult) {
@@ -24,7 +24,6 @@
 +                    block instanceof net.minecraft.world.level.block.EnderChestBlock ||
 +                    block instanceof net.minecraft.world.level.block.AnvilBlock ||
 +                    block instanceof net.minecraft.world.level.block.LoomBlock ||
-+                    block instanceof net.minecraft.world.level.block.FletchingTableBlock ||
 +                    block instanceof net.minecraft.world.level.block.CartographyTableBlock ||
 +                    block instanceof net.minecraft.world.level.block.GrindstoneBlock ||
 +                    block instanceof net.minecraft.world.level.block.SmithingTableBlock ||

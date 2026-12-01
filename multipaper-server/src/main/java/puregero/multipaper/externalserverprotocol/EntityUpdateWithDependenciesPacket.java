@@ -106,7 +106,7 @@ public class EntityUpdateWithDependenciesPacket extends ExternalServerPacket {
                     return;
                 }
 
-                ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+                puregero.multipaper.MultiPaperScheduler.runLater(() -> {
                     handleLater(connection, depth + 1);
                 }, 1, "EntityUpdateWithDependenciesPacket-handleLater");
                 return;
@@ -128,7 +128,7 @@ public class EntityUpdateWithDependenciesPacket extends ExternalServerPacket {
                         return;
                     }
 
-                    ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+                    puregero.multipaper.MultiPaperScheduler.runLater(() -> {
                         handleLater(connection, depth + 1);
                     }, 1, "EntityUpdateWithDependenciesPacket-handleLater");
                     return;

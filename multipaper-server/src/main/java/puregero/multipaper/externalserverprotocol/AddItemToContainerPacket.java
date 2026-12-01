@@ -33,7 +33,7 @@ public class AddItemToContainerPacket extends ExternalServerPacket {
     }
 
     public AddItemToContainerPacket(ServerLevel serverLevel, BlockPos blockPos, int slot, ItemStack itemStack) {
-        this.world = serverLevel.convertable.getLevelId();
+        this.world = serverLevel.getWorld().getName();
         this.pos = blockPos;
         this.slot = slot;
         this.itemStack = itemStack;
@@ -45,7 +45,7 @@ public class AddItemToContainerPacket extends ExternalServerPacket {
         slot = in.readByte();
 
         try {
-            itemStack = ItemStack.of(MultiPaper.nbtFromBytes(in.readByteArray()));
+            itemStack = puregero.multipaper.util.ItemNbt.unwrap(MultiPaper.nbtFromBytes(in.readByteArray()));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -58,7 +58,7 @@ public class AddItemToContainerPacket extends ExternalServerPacket {
         out.writeByte(slot);
 
         try {
-            out.writeByteArray(MultiPaper.nbtToBytes(itemStack.save(new CompoundTag())));
+            out.writeByteArray(MultiPaper.nbtToBytes(puregero.multipaper.util.ItemNbt.wrap(itemStack)));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

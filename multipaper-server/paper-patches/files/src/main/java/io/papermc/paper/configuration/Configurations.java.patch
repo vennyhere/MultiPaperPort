@@ -10,7 +10,7 @@
 +            if (property.getKey().toString().startsWith(prefix)) {
 +                String key = property.getKey().toString().substring(prefix.length());
 +                try {
-+                    node.node((Object[]) key.split("\.")).set(property.getValue());
++                    node.node((Object[]) key.split("\\.")).set(property.getValue());
 +                } catch (SerializationException e) {
 +                    e.printStackTrace();
 +                }

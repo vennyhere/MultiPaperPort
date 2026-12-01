@@ -81,7 +81,7 @@ public class SetPoiPacket extends ExternalServerPacket {
                     PoiSection poiSection = poiManager.getOrCreate(SectionPos.asLong(pos));
                     PoiRecord record = poiSection.getPoiRecord(pos).orElse(null);
                     if (record == null || !record.getPoiType().is(key)) {
-                        poiManager.add(this.pos, BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolderOrThrow(key));
+                        poiManager.add(this.pos, BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(key));
                         record = poiSection.getPoiRecord(pos).orElse(null);
                     }
                     if (record != null) {

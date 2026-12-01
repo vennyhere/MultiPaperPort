@@ -25,7 +25,7 @@ public class MobSetNavigationGoalPacket extends ExternalServerPacket {
     private final double speed;
 
     public MobSetNavigationGoalPacket(Mob mob, BlockPos goal) {
-        this.world = ((ServerLevel) mob.level()).convertable.getLevelId();
+        this.world = ((ServerLevel) mob.level()).getWorld().getName();
         this.uuid = mob.getUUID();
         this.goal = goal;
         this.speed = mob.getNavigation().speedModifier;
@@ -59,8 +59,8 @@ public class MobSetNavigationGoalPacket extends ExternalServerPacket {
 
             Entity entity = level.getEntity(uuid);
             if (entity instanceof Mob mob) {
-                mob.goalSelector.getRunningGoals().forEach(WrappedGoal::stop);
-                mob.targetSelector.getRunningGoals().forEach(WrappedGoal::stop);
+                mob.goalSelector.getAvailableGoals().stream().filter(WrappedGoal::isRunning).forEach(WrappedGoal::stop);
+                mob.targetSelector.getAvailableGoals().stream().filter(WrappedGoal::isRunning).forEach(WrappedGoal::stop);
                 mob.getNavigation().moveTo(mob.getNavigation().createPath(goal, 0), speed);
             } else {
                 LOGGER.warn("Couldn't find mob " + uuid + " for navigation goal");

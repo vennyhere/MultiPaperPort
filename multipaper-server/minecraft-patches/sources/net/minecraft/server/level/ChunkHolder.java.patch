@@ -118,13 +118,13 @@
                  this.broadcast(players, updatePacket);
              }
 +
-+            if (!this.broadcastingToPlayersOnly) puregero.multipaper.MultiPaperChunkHandler.onBlockUpdate(this.newChunkHolder, ClientboundBlockEntityDataPacket.create(blockEntity, (be, registries) -> be.saveWithFullMetadata(registries), false)); // MultiPaper - sync the full block with external servers
++            if (!this.broadcastingToPlayersOnly) puregero.multipaper.MultiPaperChunkHandler.onBlockUpdate(this.newChunkHolder, net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(blockEntity, (be, registries) -> be.saveWithFullMetadata(registries), false)); // MultiPaper - sync the full block with external servers
          }
      }
  
      private void broadcast(List<ServerPlayer> players, Packet<?> packet) {
 +        // MultiPaper start - Sync blocks with external servers
-+        if (!this.broadcastingToPlayersOnly && !(packet instanceof ClientboundBlockEntityDataPacket)) { // We handle block entities separately
++        if (!this.broadcastingToPlayersOnly && !(packet instanceof net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket)) { // We handle block entities separately
 +            puregero.multipaper.MultiPaperChunkHandler.onBlockUpdate(this.newChunkHolder, packet);
 +        }
 +        if (this.broadcastingToOtherServersOnly) return;

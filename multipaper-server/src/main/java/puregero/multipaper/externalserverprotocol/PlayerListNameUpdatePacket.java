@@ -22,13 +22,13 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
 
     public PlayerListNameUpdatePacket(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        listName = Component.Serializer.fromJson(in.readUtf());
+        listName = in.readNullable(buf -> puregero.multipaper.util.ComponentJson.fromJson(buf.readUtf()));
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(uuid);
-        out.writeUtf(Component.Serializer.toJson(listName));
+        out.writeNullable(listName, (buf, name) -> buf.writeUtf(puregero.multipaper.util.ComponentJson.toJson(name)));
     }
 
     @Override
@@ -39,7 +39,7 @@ public class PlayerListNameUpdatePacket extends ExternalServerPacket {
             if (player != null) {
                 player.listName = listName;
 
-                for (ServerPlayer receiver : player.server.getPlayerList().players) {
+                for (ServerPlayer receiver : MinecraftServer.getServer().getPlayerList().players) {
                     if (MultiPaper.isRealPlayer(receiver) && receiver.getBukkitEntity().canSee(player.getBukkitEntity())) {
                         receiver.connection.send(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, player));
                     }

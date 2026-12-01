@@ -1,6 +1,7 @@
 package puregero.multipaper.externalserverprotocol;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.raid.Raid;
@@ -17,12 +18,12 @@ public class RaidUpdatePacket extends ExternalServerPacket {
     private final String world;
     private final byte[] data;
 
-    public RaidUpdatePacket(Raid raid) {
-        this.world = raid.getLevel().getWorld().getName();
+    public RaidUpdatePacket(ServerLevel level, Raid raid) {
+        this.world = level.getWorld().getName();
 
-        CompoundTag tag = new CompoundTag();
-
-        raid.save(tag);
+        // Raids are saved with a codec since 1.21.5, the id is stored by the Raids container
+        CompoundTag tag = (CompoundTag) Raid.MAP_CODEC.codec().encodeStart(NbtOps.INSTANCE, raid).getOrThrow();
+        tag.putInt("Id", level.getRaids().getId(raid).orElse(raid.idOrNegativeOne));
 
         try {
             this.data = MultiPaper.nbtToBytes(tag);
@@ -43,7 +44,16 @@ public class RaidUpdatePacket extends ExternalServerPacket {
     }
 
     public static void broadcastUpdate(Raid raid) {
-        MultiPaper.broadcastPacketToExternalServers(new RaidUpdatePacket(raid));
+        ServerLevel level = raid.multiPaperLevel;
+        if (level == null) {
+            throw new IllegalStateException("Tried to sync a raid at " + raid.getCenter() + " without knowing its level");
+        }
+        broadcastUpdate(level, raid);
+    }
+
+    public static void broadcastUpdate(ServerLevel level, Raid raid) {
+        raid.multiPaperLevel = level;
+        MultiPaper.broadcastPacketToExternalServers(new RaidUpdatePacket(level, raid));
     }
 
     @Override
@@ -55,20 +65,19 @@ public class RaidUpdatePacket extends ExternalServerPacket {
                 if (bukkitWorld instanceof CraftWorld craftWorld) {
                     ServerLevel level = craftWorld.getHandle();
                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
-                    int id = tag.getInt("Id");
+                    int id = tag.getIntOr("Id", -1);
+                    Raid received = Raid.MAP_CODEC.codec().parse(NbtOps.INSTANCE, tag).getOrThrow();
 
                     Raid raid = level.getRaids().raidMap.get(id);
                     if (raid == null) {
-                        raid = new Raid(level, tag);
+                        raid = received;
+                        raid.idOrNegativeOne = id;
+                        level.getRaids().raidMap.put(id, raid);
                     } else {
-                        raid.load(level, tag);
+                        raid.multiPaperCopyFrom(received);
                     }
-
-                    level.getRaids().raidMap.put(raid.getId(), raid);
-
-                    if (!raid.isStopped()) {
-                        level.getRaids().chunkToRaidIdMap.put(ChunkPos.asLong(raid.getCenter()), raid.getId());
-                    }
+                    raid.multiPaperLevel = level;
+                    level.getRaids().setDirty();
                 }
             } catch (IOException e) {
                 e.printStackTrace();

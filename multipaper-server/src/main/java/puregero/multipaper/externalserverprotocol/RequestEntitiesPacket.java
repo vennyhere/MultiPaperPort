@@ -59,7 +59,7 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
                 connection.send(new SendEntitiesPacket(world, cx, cz, null));
                 return;
             }
-            ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+            puregero.multipaper.MultiPaperScheduler.runLater(() -> {
                 sendChunkLater(connection, world, cx, cz, depth + 1);
             }, 1, "ExternalServerConnection-sendEntitiesLater");
         } else {
@@ -67,7 +67,7 @@ public class RequestEntitiesPacket extends ExternalServerPacket {
                 connection.send(new SendEntitiesPacket(level.getWorld().getName(), cx, cz, SendEntitiesPacket.getEntities(level, new ChunkPos(cx, cz), player -> {
                     if (MultiPaperConfiguration.get().optimizations.reducePlayerPositionUpdatesInUnloadedChunks) {
                         // This player is now in a loaded chunk, ensure its position is up to date
-                        connection.send(new EntityUpdatePacket(player, new ClientboundTeleportEntityPacket(player)));
+                        connection.send(new EntityUpdatePacket(player, puregero.multipaper.util.EntityPackets.teleport(player)));
                     }
                 })));
             } catch (ConcurrentModificationException e) {

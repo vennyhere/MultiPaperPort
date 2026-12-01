@@ -54,10 +54,10 @@
          this.server.getHandle().playerIo.save(this.getHandle());
      }
  
-@@ -1494,6 +_,59 @@
+@@ -1493,6 +_,58 @@
+         return new CraftInput(this.getHandle().getLastClientInput());
      }
  
-     @Override
 +    // MultiPaper start
 +    @Override
 +    public boolean isExternalPlayer() {
@@ -110,10 +110,9 @@
 +    }
 +    // MultiPaper end
 +
-+    @Override
+     @Override
      public Location getBedLocation() {
          Preconditions.checkState(this.isSleeping(), "Not sleeping");
- 
 @@ -2238,6 +_,13 @@
              handle.expToDrop = data.getIntOr("expToDrop", 0);
              handle.keepLevel = data.getBooleanOr("keepLevel", false);

@@ -17,7 +17,7 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
 
     private final ServerPlayer player;
     private ItemStack[] sentItems = new ItemStack[0];
-    private BukkitTask isScheduled = null;
+    private MultiPaperScheduler.Task isScheduled = null;
 
     public MultiPaperEnderChestHandler(ServerPlayer player) {
         this.player = player;
@@ -29,9 +29,9 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
             sentItems = new ItemStack[container.getContainerSize()];
         }
 
-        if (isScheduled == null && broadcastChanges && player.server.getPlayerList().getPlayer(player.getUUID()) == player) {
+        if (isScheduled == null && broadcastChanges && net.minecraft.server.MinecraftServer.getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
             // Wait till they join to broadcast changes
-            isScheduled = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+            isScheduled = puregero.multipaper.MultiPaperScheduler.runLater(() -> {
                 isScheduled = null;
                 containerChanged(container);
             }, 1, "MultiPaperEnderChestHandler-containerChanged");
@@ -45,13 +45,13 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
         ListTag items = new ListTag();
         for (int i = 0; i < sentItems.length; i++) {
             ItemStack item = container.getItem(i);
-            if (!item.equals(sentItems[i])) {
+            if (!ItemStack.matches(item, sentItems[i])) {
                 sentItems[i] = item.copy();
 
                 if (broadcastChanges) {
                     CompoundTag itemToSend = new CompoundTag();
                     itemToSend.putInt("Slot", i);
-                    item.save(itemToSend);
+                    puregero.multipaper.util.ItemNbt.save(item, itemToSend, "Item");
                     items.add(itemToSend);
                 }
             }
@@ -70,7 +70,7 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
             ItemStack item = player.getEnderChestInventory().getItem(i);
             CompoundTag itemToSend = new CompoundTag();
             itemToSend.putInt("Slot", i);
-            item.save(itemToSend);
+            puregero.multipaper.util.ItemNbt.save(item, itemToSend, "Item");
             items.add(itemToSend);
         }
 

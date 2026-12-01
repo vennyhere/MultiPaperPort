@@ -28,6 +28,29 @@
              PushbackInputStream pushbackInputStream = new PushbackInputStream(new FastBufferedInputStream(inputStream), 2);
          ) {
              CompoundTag compressed;
+@@ -176,6 +_,22 @@
+         }
+     }
+ 
++    // MultiPaper start - save a single saved data immediately (eg maps, so other servers can read them)
++    public void multiPaperSaveIfDirty(SavedDataType<?> type) {
++        final Optional<SavedData> optional = this.cache.get(type);
++        if (optional != null && optional.isPresent() && optional.get().isDirty()) {
++            final SavedData savedData = optional.get();
++            final CompoundTag tag = this.encodeUnchecked(type, savedData, this.registries.createSerializationContext(NbtOps.INSTANCE));
++            savedData.setDirty(false);
++            this.tryWrite(type, tag);
++        }
++    }
++
++    public boolean multiPaperRemoveFromCache(String id) {
++        return this.cache.keySet().removeIf(type -> type.id().equals(id));
++    }
++    // MultiPaper end
++
+     private Map<SavedDataType<?>, CompoundTag> collectDirtyTagsToSave() {
+         Map<SavedDataType<?>, CompoundTag> map = new Object2ObjectArrayMap<>();
+         RegistryOps<Tag> registryOps = this.registries.createSerializationContext(NbtOps.INSTANCE);
 @@ -198,6 +_,12 @@
          Path dataFile = this.getDataFile(type.id());
  

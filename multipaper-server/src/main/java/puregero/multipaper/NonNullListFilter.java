@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 import java.util.List;
 
-public class NonNullListFilter<E extends ItemStack> extends NonNullList<E> {
+public class NonNullListFilter<E extends ItemStack> extends NonNullList<E> implements MultiPaperItemListener {
     public NonNullList<ItemStack> lastItems;
     public final boolean[] dirty;
     public final Player player;
@@ -31,6 +31,16 @@ public class NonNullListFilter<E extends ItemStack> extends NonNullList<E> {
         return new NonNullListFilter<E>(Arrays.asList((E[])objects), defaultValue, player, name);
     }
 
+    /**
+     * Wrap an existing list (eg a view onto EntityEquipment) so modifications to it are synced
+     */
+    public static NonNullListFilter<ItemStack> ofView(List<ItemStack> view, Player player, String name) {
+        NonNullListFilter<ItemStack> filter = new NonNullListFilter<>(view, ItemStack.EMPTY, player, name);
+        for (int i = 0; i < view.size(); i++) filter.lastItems.set(i, view.get(i).copy());
+        return filter;
+    }
+
+    @Override
     public boolean markDirty() {
         if (MultiPaperInventoryHandler.markDirty(this)) {
             isDirty = true;

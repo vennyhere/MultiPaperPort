@@ -28,7 +28,7 @@ public class EntityRemovePacket extends ExternalServerPacket {
     private final boolean unloadedWithPlayer;
 
     public EntityRemovePacket(Entity entity, boolean unloadedWithPlayer) {
-        this(((ServerLevel) entity.level()).convertable.getLevelId(), entity.getUUID(), unloadedWithPlayer);
+        this(((ServerLevel) entity.level()).getWorld().getName(), entity.getUUID(), unloadedWithPlayer);
     }
 
     public EntityRemovePacket(String world, UUID uuid, boolean unloadedWithPlayer) {
@@ -80,7 +80,7 @@ public class EntityRemovePacket extends ExternalServerPacket {
     public static void setEntityRemoved(UUID uuid, Entity.RemovalReason reason, int durationInTicks) {
         if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) return;
         removedEntities.put(uuid, reason);
-        ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(() -> {
+        puregero.multipaper.MultiPaperScheduler.runLater(() -> {
             removedEntities.remove(uuid, reason);
         }, durationInTicks, "EntityRemovePacket-removeEntryFromRemovedEntities");
     }

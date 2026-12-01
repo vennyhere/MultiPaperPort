@@ -145,8 +145,8 @@ public class HelloPacket extends ExternalServerPacket {
             connection.send(new ScoreboardUpdatePacket(scoreboardId, ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(scoreboardteam, true)));
         }
 
-        for (int i = 0; i < 19; ++i) {
-            Objective scoreboardobjective = scoreboard.getDisplayObjective(i);
+        for (net.minecraft.world.scores.DisplaySlot displaySlot : net.minecraft.world.scores.DisplaySlot.values()) {
+            Objective scoreboardobjective = scoreboard.getDisplayObjective(displaySlot);
 
             if (scoreboardobjective != null && !set.contains(scoreboardobjective)) {
                 List<Packet<?>> list = scoreboard.getStartTrackingPackets(scoreboardobjective);

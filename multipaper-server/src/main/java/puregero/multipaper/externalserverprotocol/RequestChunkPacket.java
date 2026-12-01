@@ -9,7 +9,7 @@ import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.Bukkit;
@@ -97,7 +97,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
                 return;
             }
 
-            CompletableFuture<Void> lightFuture = ((ThreadedLevelLightEngine) level.getLightEngine()).theLightEngine.lightQueue.getChunkFuture(newChunkHolder.vanillaChunkHolder.getPos());
+            CompletableFuture<Void> lightFuture = ((ThreadedLevelLightEngine) level.getLightEngine()).starlight$getLightEngine().getServerLightQueue().multiPaperGetChunkFuture(cx, cz);
 
             if (!lightFuture.isDone()) {
                 lightFuture.thenRunAsync(() -> handle(connection));
@@ -116,7 +116,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
                     blockEntitiesToLoad = levelChunk.blockEntitiesToLoad;
                 }
 
-                CompoundTag tag = ChunkSerializer.write(level, chunk);
+                CompoundTag tag = SerializableChunkData.copyOf(level, chunk).write();
 
                 if (entitiesToLoad != null) {
                     tag.put("entities", entitiesToLoad);

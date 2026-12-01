@@ -1,6 +1,7 @@
 package puregero.multipaper;
 
-import ca.spottedleaf.starlight.common.light.SWMRNibbleArray;
+import ca.spottedleaf.moonrise.patches.starlight.light.SWMRNibbleArray;
+import ca.spottedleaf.moonrise.patches.starlight.chunk.StarlightChunk;
 import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import io.papermc.paper.util.MCUtil;
 import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices;
@@ -159,11 +160,13 @@ public class MultiPaperChunkHandler {
                 });
             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
                 BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
-                if (existingBlockEntity != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getString("id"))) {
-                    existingBlockEntity.load(update.getTag());
+                if (existingBlockEntity != null && existingBlockEntity.minecraftKey != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getStringOr("id", ""))) {
+                    try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(existingBlockEntity.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
+                        existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), update.getTag()));
+                    }
                     holder.vanillaChunkHolder.blockChanged(update.getPos());
                 } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
-                    MCUtil.scheduleTask(1, () -> handleBlockUpdate(world, packet, depth + 1));
+                    puregero.multipaper.MultiPaperScheduler.runLater(1, () -> handleBlockUpdate(world, packet, depth + 1));
                 } else {
                     blockUpdateChunk.removeBlockEntity(update.getPos());
                     blockUpdateChunk.setBlockEntityNbt(update.getTag());
@@ -199,22 +202,28 @@ public class MultiPaperChunkHandler {
         blockUpdateChunk = null;
     }
 
+    /**
+     * The old setBlockState(pos, state, isMoving=false, doPlace=false). The owning server already ran the block's
+     * placement and removal side effects (eg dropping container contents), so skip them here.
+     */
+    private static final int EXTERNAL_UPDATE_FLAGS = net.minecraft.world.level.block.Block.UPDATE_SKIP_ON_PLACE | net.minecraft.world.level.block.Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+
     private static void setBlockInUnloadedChunk(ChunkAccess chunk, BlockPos pos, BlockState blockState) {
         if (chunk instanceof LevelChunk levelChunk) {
-            levelChunk.setBlockState(pos, blockState, false, false);
+            levelChunk.setBlockState(pos, blockState, EXTERNAL_UPDATE_FLAGS);
         } else {
-            chunk.setBlockState(pos, blockState, false);
+            chunk.setBlockState(pos, blockState, 0);
         }
     }
 
     private static void setBlock(LevelChunk chunk, BlockPos pos, BlockState blockState) {
-        BlockState oldState = chunk.setBlockState(pos, blockState, false, false);
+        BlockState oldState = chunk.setBlockState(pos, blockState, EXTERNAL_UPDATE_FLAGS);
         holder.vanillaChunkHolder.blockChanged(pos);
 
-        if (oldState != null && blockState != oldState && (blockState.getLightBlock(chunk, pos) != oldState.getLightBlock(chunk, pos) || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {
-            chunk.level.getProfiler().push("queueCheckLightExternalUpdate");
+        if (oldState != null && blockState != oldState && (blockState.getLightBlock() != oldState.getLightBlock() || blockState.getLightEmission() != oldState.getLightEmission() || blockState.useShapeForLightOcclusion() || oldState.useShapeForLightOcclusion())) {
+            net.minecraft.util.profiling.Profiler.get().push("queueCheckLightExternalUpdate");
             chunk.level.getChunkSource().getLightEngine().checkBlock(pos);
-            chunk.level.getProfiler().pop();
+            net.minecraft.util.profiling.Profiler.get().pop();
         }
     }
 
@@ -241,9 +250,9 @@ public class MultiPaperChunkHandler {
             boolean flag1 = bitset3.get(k);
             if (flag || flag1) {
                 if (lightLayer == LightLayer.BLOCK) {
-                    chunk.getBlockNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
+                    ((StarlightChunk) chunk).starlight$getBlockNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
                 } else if (lightLayer == LightLayer.SKY) {
-                    chunk.getSkyNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
+                    ((StarlightChunk) chunk).starlight$getSkyNibbles()[k] = flag ? new SWMRNibbleArray(iterator1.next().clone()) : new SWMRNibbleArray();
                 }
             }
         }

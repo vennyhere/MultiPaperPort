@@ -6,10 +6,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ServerboundClientInformationPacket;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.level.GameType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -63,7 +62,7 @@ public class PlayerCreatePacket extends ExternalServerPacket {
         this.port = (short) ((InetSocketAddress) player.connection.connection.address).getPort();
         this.saveData = saveData;
         this.advancements = player.getAdvancements().generateJson().toString();
-        this.stats = player.getStats().toJson();
+        this.stats = player.getStats().toJsonString();
         this.data = player.getBukkitEntity().data;
         this.persistentData = player.getBukkitEntity().persistentData;
         this.entityId = player.getId();
@@ -71,7 +70,7 @@ public class PlayerCreatePacket extends ExternalServerPacket {
 
     public PlayerCreatePacket(FriendlyByteBuf in) {
         in.maxNbtSize = Long.MAX_VALUE; // Allow unlimited NBT size
-        gameProfile = in.readGameProfile();
+        gameProfile = net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE.decode(in);
         world = in.readUtf();
         x = in.readDouble();
         y = in.readDouble();
@@ -103,7 +102,7 @@ public class PlayerCreatePacket extends ExternalServerPacket {
 
     @Override
     public void write(FriendlyByteBuf out) {
-        out.writeGameProfile(gameProfile);
+        net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE.encode(out, gameProfile);
         out.writeUtf(world);
         out.writeDouble(x);
         out.writeDouble(y);
@@ -137,11 +136,11 @@ public class PlayerCreatePacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        LOGGER.info("Adding player " + gameProfile.getName() + " (" + gameProfile.getId() + ")");
+        LOGGER.info("Adding player " + gameProfile.name() + " (" + gameProfile.id() + ")");
         MultiPaper.runSync(() -> {
-            ServerPlayer existingPlayer = MinecraftServer.getServer().getPlayerList().getPlayer(gameProfile.getId());
+            ServerPlayer existingPlayer = MinecraftServer.getServer().getPlayerList().getPlayer(gameProfile.id());
             if (existingPlayer != null) {
-                LOGGER.warn("Trying to add external player " + gameProfile.getName() + " (" + gameProfile.getId() + "), but they're already online as a " + existingPlayer.getClass().getSimpleName() + ", kicking them");
+                LOGGER.warn("Trying to add external player " + gameProfile.name() + " (" + gameProfile.id() + "), but they're already online as a " + existingPlayer.getClass().getSimpleName() + ", kicking them");
                 existingPlayer.connection.disconnect(PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION, PlayerKickEvent.Cause.DUPLICATE_LOGIN);
             }
 
@@ -153,9 +152,11 @@ public class PlayerCreatePacket extends ExternalServerPacket {
             }
 
             ExternalPlayer player = ExternalPlayer.create(connection, gameProfile, world, x, y, z, yaw, pitch, gamemode, address, saveData, advancements, stats, entityId);
-            player.getBukkitEntity().data = data;
-            player.getBukkitEntity().persistentData = persistentData;
-            PlayerJoinExternalServerEvent playerJoinExternalServerEvent = new PlayerJoinExternalServerEvent(gameProfile.getId(), gameProfile.getName(), MultiPaperConfiguration.get().masterConnection.myName);
+            player.getBukkitEntity().data.clear();
+            player.getBukkitEntity().data.putAll(data);
+            player.getBukkitEntity().persistentData.clear();
+            player.getBukkitEntity().persistentData.putAll(persistentData);
+            PlayerJoinExternalServerEvent playerJoinExternalServerEvent = new PlayerJoinExternalServerEvent(gameProfile.id(), gameProfile.name(), MultiPaperConfiguration.get().masterConnection.myName);
             Bukkit.getPluginManager().callEvent(playerJoinExternalServerEvent);
         });
     }
@@ -172,8 +173,8 @@ public class PlayerCreatePacket extends ExternalServerPacket {
             return;
         }
 
-        send(new PlayerCreatePacket(player, player.saveWithoutId(new CompoundTag())), connections);
-        send(new PlayerActionPacket(player, new ServerboundSetCarriedItemPacket(player.getInventory().selected)), connections);
+        send(new PlayerCreatePacket(player, puregero.multipaper.util.EntityNbt.saveWithoutId(player)), connections);
+        send(new PlayerActionPacket(player, new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot())), connections);
         send(new EntityUpdatePacket(player, new ClientboundSetEntityDataPacket(player.getId(), player.getEntityData().getAll())), connections);
         send(new PlayerFoodUpdatePacket(player), connections);
         send(new PlayerListNameUpdatePacket(player), connections);
@@ -181,18 +182,7 @@ public class PlayerCreatePacket extends ExternalServerPacket {
 
         send(new EntityUpdatePacket(player, new ClientboundSetEntityDataPacket(player.getId(), player.getEntityData().getAll())), connections);
 
-        if (player.clientViewDistance != null) {
-            send(new PlayerActionPacket(player, new ServerboundClientInformationPacket(
-                    player.locale,
-                    player.clientViewDistance,
-                    player.getChatVisibility(),
-                    player.canChatInColor(),
-                    player.getEntityData().get(ServerPlayer.DATA_PLAYER_MODE_CUSTOMISATION),
-                    player.getEntityData().get(ServerPlayer.DATA_PLAYER_MAIN_HAND) == 0 ? HumanoidArm.LEFT : HumanoidArm.RIGHT,
-                    player.isTextFilteringEnabled(),
-                    player.allowsListing()
-            )), connections);
-        }
+        send(new PlayerActionPacket(player, new ServerboundClientInformationPacket(player.clientInformation())), connections);
 
         if (player.isPassenger() || player.isVehicle()) {
             NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(player.getRootVehicle());

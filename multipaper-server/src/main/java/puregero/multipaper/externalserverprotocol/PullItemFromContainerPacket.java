@@ -29,7 +29,7 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
     private final BlockPos destination;
 
     public PullItemFromContainerPacket(BlockEntity blockEntity, int slot, ItemStack itemStack, Hopper destinationHopper) {
-        this.world = ((ServerLevel) blockEntity.getLevel()).convertable.getLevelId();
+        this.world = ((ServerLevel) blockEntity.getLevel()).getWorld().getName();
         this.source = blockEntity.getBlockPos();
         this.slot = slot;
         this.itemStack = itemStack;
@@ -42,7 +42,7 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
         this.slot = in.readByte();
 
         try {
-            this.itemStack = ItemStack.of(MultiPaper.nbtFromBytes(in.readByteArray()));
+            this.itemStack = puregero.multipaper.util.ItemNbt.unwrap(MultiPaper.nbtFromBytes(in.readByteArray()));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -57,7 +57,7 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
         out.writeByte(this.slot);
 
         try {
-            out.writeByteArray(MultiPaper.nbtToBytes(this.itemStack.save(new CompoundTag())));
+            out.writeByteArray(MultiPaper.nbtToBytes(puregero.multipaper.util.ItemNbt.wrap(this.itemStack)));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -73,7 +73,7 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
 
             if (container == null) {
                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " in a non-existent container at " + this.world + " " + this.source);
-            } else if (!ItemStack.isSameItemSameTags(this.itemStack, container.getItem(this.slot))) {
+            } else if (!ItemStack.isSameItemSameComponents(this.itemStack, container.getItem(this.slot))) {
                 LOGGER.warn("Tried to take a " + this.itemStack + " in slot " + this.slot + " from container at " + this.world + " " + this.source + ", but it is a " + container.getItem(this.slot));
             } else {
                 ItemStack origItemStack = container.getItem(this.slot);
@@ -82,9 +82,9 @@ public class PullItemFromContainerPacket extends ExternalServerPacket {
                 pulledItemStack.setCount(count);
                 origItemStack.setCount(origItemStack.getCount() - count);
 
-                HopperBlockEntity.ignoreTileUpdates = true;
+                net.minecraft.world.level.block.entity.BlockEntity.ignoreBlockEntityUpdates = true;
                 container.setItem(this.slot, origItemStack);
-                HopperBlockEntity.ignoreTileUpdates = false;
+                net.minecraft.world.level.block.entity.BlockEntity.ignoreBlockEntityUpdates = false;
                 container.setChanged();
 
                 connection.send(new AddItemToContainerPacket(level, this.destination, 0, pulledItemStack));

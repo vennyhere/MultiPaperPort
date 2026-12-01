@@ -13,7 +13,7 @@
                  value = rule.deserialize(event.getValue()).getOrThrow(); // should never throw value is checked in the event
              }
              level.getGameRules().set(rule, value, level);
-+            puregero.multipaper.externalserverprotocol.GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule(), rule.serialize(value)); // MultiPaper
++            puregero.multipaper.externalserverprotocol.GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule().getKey().toString(), rule.serialize(value)); // MultiPaper
              return new GameRuleSetResult<>(value, false);
          } else {
              return new GameRuleSetResult<>(level.getGameRules().get(rule), true);

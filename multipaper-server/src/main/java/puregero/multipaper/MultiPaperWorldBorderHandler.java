@@ -64,7 +64,7 @@ public class MultiPaperWorldBorderHandler implements BorderChangeListener {
         if (packet instanceof ClientboundSetBorderSizePacket setBorderSizePacket) {
             level.getWorldBorder().setSize(setBorderSizePacket.getSize());
         } else if (packet instanceof ClientboundSetBorderLerpSizePacket setBorderLerpSizePacket) {
-            level.getWorldBorder().lerpSizeBetween(setBorderLerpSizePacket.getOldSize(), setBorderLerpSizePacket.getNewSize(), setBorderLerpSizePacket.getLerpTime());
+            level.getWorldBorder().lerpSizeBetween(setBorderLerpSizePacket.getOldSize(), setBorderLerpSizePacket.getNewSize(), setBorderLerpSizePacket.getLerpTime(), level.getGameTime());
         } else if (packet instanceof ClientboundSetBorderCenterPacket setBorderCenterPacket) {
             level.getWorldBorder().setCenter(setBorderCenterPacket.getNewCenterX(), setBorderCenterPacket.getNewCenterZ());
         } else if (packet instanceof ClientboundSetBorderWarningDelayPacket setBorderWarningDelayPacket) {

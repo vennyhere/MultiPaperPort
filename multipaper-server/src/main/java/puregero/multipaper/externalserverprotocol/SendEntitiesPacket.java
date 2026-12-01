@@ -57,7 +57,7 @@ public class SendEntitiesPacket extends ExternalServerPacket {
         if (chunkEntities == null) {
             chunkEntities = level.moonrise$getEntityLookup().getChunk(pos.x, pos.z);
             if (chunkEntities == null) {
-                new Exception("Entities are not loaded in " + level.convertable.getLevelId() + pos + ", sending null entities").printStackTrace();
+                new Exception("Entities are not loaded in " + level.getWorld().getName() + pos + ", sending null entities").printStackTrace();
                 return null;
             }
         }
@@ -66,16 +66,19 @@ public class SendEntitiesPacket extends ExternalServerPacket {
         ListTag entities = new ListTag();
         for (Entity entity : chunkEntities.entities) {
             if (MultiPaperEntitiesHandler.shouldSyncEntity(entity)) {
-                CompoundTag tag = new CompoundTag();
+                CompoundTag tag;
                 entity.isSyncing = true;
-                entity.save(tag);
-                entity.isSyncing = false;
-                entities.add(tag);
+                try {
+                    tag = puregero.multipaper.util.EntityNbt.save(entity);
+                } finally {
+                    entity.isSyncing = false;
+                }
+                if (!tag.isEmpty()) entities.add(tag);
             } else if (foreachPlayer != null && entity instanceof ServerPlayer player && MultiPaper.isRealPlayer(player)) {
                 foreachPlayer.accept(player);
             }
         }
-        entitiesRoot.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        entitiesRoot.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
         entitiesRoot.put("Entities", entities);
         entitiesRoot.put("Position", new IntArrayTag(new int[]{pos.x, pos.z}));
         return entitiesRoot;
@@ -134,11 +137,11 @@ public class SendEntitiesPacket extends ExternalServerPacket {
                 // Check that we have these entities loaded in the first place
                 if (level.moonrise$getEntityLookup().isChunkLoaded(pos)) {
                     CompoundTag tag = MultiPaper.nbtFromBytes(data);
-                    ListTag entities = tag == null ? new ListTag() : tag.getList("Entities", Tag.TAG_COMPOUND);
+                    ListTag entities = tag == null ? new ListTag() : tag.getListOrEmpty("Entities");
                     MultiPaper.runSync(() -> {
                         for (Tag entityTag : entities) {
                             CompoundTag entityTagCompound = (CompoundTag) entityTag;
-                            EntityUpdateNBTPacket.loadEntity(level, entityTagCompound, entityTagCompound.getUUID("UUID"));
+                            entityTagCompound.read("UUID", net.minecraft.core.UUIDUtil.CODEC).ifPresent(uuid -> EntityUpdateNBTPacket.loadEntity(level, entityTagCompound, uuid));
                         }
                     });
                 }

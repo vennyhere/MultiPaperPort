@@ -1,0 +1,21 @@
+--- a/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
++++ b/ca/spottedleaf/moonrise/patches/starlight/light/StarLightInterface.java
+@@ -751,6 +_,18 @@
+             super(lightInterface);
+         }
+ 
++        // MultiPaper start - wait for pending light updates on a chunk before sending it to another server
++        public java.util.concurrent.CompletableFuture<Void> multiPaperGetChunkFuture(final int chunkX, final int chunkZ) {
++            final ServerChunkTasks task = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkX, chunkZ));
++            if (task == null) {
++                return java.util.concurrent.CompletableFuture.completedFuture(null);
++            }
++            final java.util.concurrent.CompletableFuture<Void> future = new java.util.concurrent.CompletableFuture<>();
++            task.queueOrRunTask(() -> future.complete(null));
++            return future;
++        }
++        // MultiPaper end
++
+         public void lowerPriority(final int chunkX, final int chunkZ, final Priority priority) {
+             final ServerChunkTasks task = this.chunkTasks.get(CoordinateUtils.getChunkKey(chunkX, chunkZ));
+             if (task != null) {

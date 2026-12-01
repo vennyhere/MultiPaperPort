@@ -25,7 +25,7 @@
      public OptionalInt getId(Raid raid) {
          for (Entry<Raid> entry : this.raidMap.int2ObjectEntrySet()) {
              if (entry.getValue() == raid) {
-@@ -163,8 +_,10 @@
+@@ -163,8 +_,11 @@
                      }if (serverLevel.purpurConfig.raidCooldownSeconds != 0) playerCooldowns.put(player.getUUID(), serverLevel.purpurConfig.raidCooldownSeconds); // Purpur - Raid cooldown setting
  
                      if (!raid.isStarted() && !this.raidMap.containsValue(raid)) {
@@ -34,6 +34,7 @@
 +                        final int multiPaperId = this.getUniqueId(); // MultiPaper
 +                        this.raidMap.put(multiPaperId, raid);
 +                        raid.idOrNegativeOne = multiPaperId; // Paper - expose id of raids while method is kept around as deprecated for removal // MultiPaper - random ids
++                        raid.multiPaperLevel = serverLevel; // MultiPaper
 +                        puregero.multipaper.externalserverprotocol.RaidUpdatePacket.broadcastUpdate(raid); // MultiPaper
                      }
                      // CraftBukkit end

@@ -49,7 +49,13 @@ public class PlayerUseBlockPacket extends ExternalServerPacket {
                 return;
             }
 
-            player.level().getBlockState(pos).use(player.level(), player, InteractionHand.MAIN_HAND, new BlockHitResult(new Vec3(pos.getX(), pos.getY(), pos.getZ()), Direction.NORTH, pos, false));
+            // Block#use was split into useItemOn and useWithoutItem in 1.20.5
+            net.minecraft.world.level.block.state.BlockState state = player.level().getBlockState(pos);
+            BlockHitResult hitResult = new BlockHitResult(new Vec3(pos.getX(), pos.getY(), pos.getZ()), Direction.NORTH, pos, false);
+            net.minecraft.world.InteractionResult result = state.useItemOn(player.getItemInHand(InteractionHand.MAIN_HAND), player.level(), player, InteractionHand.MAIN_HAND, hitResult);
+            if (result instanceof net.minecraft.world.InteractionResult.TryEmptyHandInteraction) {
+                state.useWithoutItem(player.level(), player, hitResult);
+            }
         });
     }
 }

@@ -19,7 +19,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -281,7 +281,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             } else {
                 newChunkHolder.externalOwner = null;
             }
-            if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getStatus() != ChunkStatus.FULL) {
+            if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getPersistedStatus() != ChunkStatus.FULL) {
                 // A server has locked the chunk, which means their chunk must be full.
                 // Let's redownload their full copy
                 SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
@@ -341,13 +341,13 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     @Override
     public void handle(ServerChangedChunkStatusMessage message) {
         ExternalServer server = getOrCreateServer(message.server);
-        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.get(new Identifier(message.status));
+        ChunkStatus status = BuiltInRegistries.CHUNK_STATUS.getValue(Identifier.parse(message.status));
 
         if (!server.isMe()) {
             NewChunkHolder holder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
             if (holder == null) {
                 LOGGER.warn("Received a chunk change status notification for an unloaded chunk " + message.world + ";" + message.cx + ";" + message.cz + " from " + server.getName());
-            } else if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getStatus().isOrAfter(status)) {
+            } else if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getPersistedStatus().isOrAfter(status)) {
                 SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
             }
         }
@@ -390,7 +390,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             }
         });
 
-        MCUtil.scheduleTask(2, () -> {
+        puregero.multipaper.MultiPaperScheduler.runLater(2, () -> {
             NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
             if (newChunkHolder != null) {
                 ChunkEntitySlices chunkEntities = newChunkHolder.getEntityChunk();

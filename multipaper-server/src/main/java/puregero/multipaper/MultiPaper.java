@@ -79,6 +79,8 @@ public class MultiPaper {
     }
 
     public static void tick() {
+        MultiPaperScheduler.tick();
+
         for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().players) {
             if (player instanceof ExternalPlayer externalPlayer) {
                 // Copied from Paper start - Configurable container update tick rate
@@ -88,7 +90,7 @@ public class MultiPaper {
                 }
                 // Copied from Paper end
 
-                externalPlayer.checkInsideBlocks();
+                externalPlayer.applyEffectsFromBlocks();
 
                 externalPlayer.tickAttackStrength();
 
@@ -546,7 +548,7 @@ public class MultiPaper {
             }
             broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new SendEntitiesPacket(levelChunk, chunkEntitySlices));
             broadcastPacketToExternalServers(newChunkHolder.externalSubscribers, () -> new SendTickListPacket(levelChunk));
-            levelChunk.level.getRaids().getActiveRaid(levelChunk.getPos()).ifPresent(RaidUpdatePacket::broadcastUpdate);
+            levelChunk.level.getRaids().getActiveRaid(levelChunk.getPos()).ifPresent(raid -> RaidUpdatePacket.broadcastUpdate(levelChunk.level, raid));
             for (BlockEntity blockEntity : levelChunk.getBlockEntities().values()) {
                 if (blockEntity instanceof Container container) {
                     List<HumanEntity> viewers = container.getViewers();

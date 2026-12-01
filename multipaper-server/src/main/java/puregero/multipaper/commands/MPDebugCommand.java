@@ -23,7 +23,7 @@ import java.util.Iterator;
 
 public class MPDebugCommand extends Command implements Runnable {
     private final HashSet<Player> debugEnabled = new HashSet<>();
-    private BukkitTask task = null;
+    private puregero.multipaper.MultiPaperScheduler.Task task = null;
 
     public MPDebugCommand(String command) {
         super(command);
@@ -72,7 +72,7 @@ public class MPDebugCommand extends Command implements Runnable {
         }
 
         if (!debugEnabled.isEmpty()) {
-            task = ((CraftScheduler) Bukkit.getScheduler()).scheduleInternalTask(this, 5, "MultiPaper debug");
+            task = puregero.multipaper.MultiPaperScheduler.runLater(this, 5, "MultiPaper debug");
         }
     }
 
@@ -98,7 +98,7 @@ public class MPDebugCommand extends Command implements Runnable {
                     // Chunk has no owner, this shouldn't be possible if the player's right up in its face
                     color = Color.WHITE;
                 }
-                player.spawnParticle(Particle.REDSTONE, vec.x, vec.y, vec.z, 1, new Particle.DustOptions(color, 1));
+                player.spawnParticle(Particle.DUST, vec.x, vec.y, vec.z, 1, new Particle.DustOptions(color, 1));
             }
         }
     }

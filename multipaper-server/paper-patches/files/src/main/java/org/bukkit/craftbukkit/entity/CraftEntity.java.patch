@@ -22,12 +22,11 @@
          return this.entity.teleport(new TeleportTransition(
              ((CraftWorld) location.getWorld()).getHandle(),
              CraftLocation.toVec3(location),
-@@ -402,6 +_,29 @@
+@@ -402,6 +_,28 @@
          }
          return result;
      }
 +
-+    @Override
 +    // MultiPaper start
 +    @Override
 +    public boolean isInExternalChunk() {

@@ -92,7 +92,7 @@ public class PistonMoveBlockEndPacket extends ExternalServerPacket {
         this.to = in.readBlockPos();
         this.pistonDir = in.readEnum(Direction.class);
         this.retract = in.readBoolean();
-        this.blockState = in.readById(Block.BLOCK_STATE_REGISTRY);
+        this.blockState = in.readById(Block.BLOCK_STATE_REGISTRY::byId);
     }
 
     @Override
@@ -102,7 +102,7 @@ public class PistonMoveBlockEndPacket extends ExternalServerPacket {
         out.writeBlockPos(this.to);
         out.writeEnum(this.pistonDir);
         out.writeBoolean(this.retract);
-        out.writeId(Block.BLOCK_STATE_REGISTRY, this.blockState);
+        out.writeVarInt(Block.BLOCK_STATE_REGISTRY.getId(this.blockState));
     }
 
     @Override

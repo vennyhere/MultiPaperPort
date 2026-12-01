@@ -21,7 +21,7 @@ public class EntityTeleportPacket extends ExternalServerPacket {
     private final float pitch;
 
     public EntityTeleportPacket(Entity entity, double x, double y, double z, float yaw, float pitch) {
-        this.world = ((ServerLevel) entity.level()).convertable.getLevelId();
+        this.world = ((ServerLevel) entity.level()).getWorld().getName();
         this.uuid = entity.getUUID();
         this.x = x;
         this.y = y;
@@ -57,10 +57,10 @@ public class EntityTeleportPacket extends ExternalServerPacket {
             ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
             Entity entity = level.getEntity(uuid);
             if (entity != null) {
-                if (entity.tracker != null && entity.tracker.serverEntity != null) {
-                    entity.tracker.serverEntity.teleportDelay = 10000;
+                if (entity.moonrise$getTrackedEntity() != null && entity.moonrise$getTrackedEntity().serverEntity != null) {
+                    entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
                 }
-                entity.moveTo(x, y, z, yaw, pitch);
+                entity.snapTo(x, y, z, yaw, pitch);
             }
         });
     }

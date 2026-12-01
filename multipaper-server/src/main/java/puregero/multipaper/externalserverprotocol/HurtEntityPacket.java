@@ -13,7 +13,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.block.CraftBlock;
-import org.bukkit.craftbukkit.event.CraftEventFactory;
 import puregero.multipaper.ExternalServerConnection;
 import puregero.multipaper.MultiPaper;
 import puregero.multipaper.util.DamageSourceSerializer;
@@ -32,10 +31,13 @@ public class HurtEntityPacket extends ExternalServerPacket {
     private final UUID entityDamageUuid;
     private final BlockPos blockDamagePos;
 
-    public HurtEntityPacket(Entity entity, DamageSource source, float amount, Entity entityDamage, Block blockDamage) {
-        this.world = ((ServerLevel) entity.level()).convertable.getLevelId();
+    public HurtEntityPacket(Entity entity, DamageSource source, float amount) {
+        this.world = ((ServerLevel) entity.level()).getWorld().getName();
         this.uuid = entity.getUUID();
         this.amount = amount;
+        // CraftBukkit's event damagers are carried on the damage source itself since 1.20.5
+        Entity entityDamage = source.eventEntityDamager();
+        Block blockDamage = source.eventBlockDamager();
         this.entityDamageUuid = entityDamage == null ? null : entityDamage.getUUID();
         this.blockDamagePos = blockDamage == null ? null : ((CraftBlock) blockDamage).getPosition();
 
@@ -103,15 +105,11 @@ public class HurtEntityPacket extends ExternalServerPacket {
                 }
 
                 Entity entityDamage = entityDamageUuid == null ? null : level.getEntity(entityDamageUuid);
-                Block blockDamage = blockDamagePos == null ? null : CraftBlock.at(level, blockDamagePos);
 
-                CraftEventFactory.entityDamage = entityDamage;
-                CraftEventFactory.blockDamage = blockDamage;
+                if (entityDamage != null && source.getDirectEntity() == null) source = source.eventEntityDamager(entityDamage);
+                if (blockDamagePos != null) source = source.eventBlockDamager(level, blockDamagePos);
 
-                entity.hurt(source, amount);
-
-                CraftEventFactory.entityDamage = null;
-                CraftEventFactory.blockDamage = null;
+                entity.hurtServer(level, source, amount);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }

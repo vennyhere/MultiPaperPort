@@ -29,16 +29,19 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
     private final byte[] data;
 
     public EntityUpdateNBTPacket(Entity entity) {
-        this.world = ((ServerLevel) entity.level()).convertable.getLevelId();
+        this.world = ((ServerLevel) entity.level()).getWorld().getName();
         this.uuid = entity.getUUID();
 
-        CompoundTag tag = new CompoundTag();
+        CompoundTag tag;
 
         entity.isSyncing = true;
-        entity.save(tag);
-        entity.isSyncing = false;
+        try {
+            tag = puregero.multipaper.util.EntityNbt.save(entity);
+        } finally {
+            entity.isSyncing = false;
+        }
 
-        if (tag.getAllKeys().isEmpty()) {
+        if (tag.isEmpty()) {
             new Exception("Sending an empty entity " + entity).printStackTrace();
         }
 
@@ -89,10 +92,10 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
 
         if (entity == null) {
-            entity = EntityType.loadEntityRecursive(tag, level, entity2 -> {
+            entity = EntityType.loadEntityRecursive(tag, level, net.minecraft.world.entity.EntitySpawnReason.LOAD, entity2 -> {
                 if (level.moonrise$getEntityLookup().isChunkLoaded(entity2.chunkPosition())) {
                     level.moonrise$getEntityLookup().addNewEntity(entity2);
-                    if (entity2 instanceof Mob mob) mob.restoreLeashFromSave();
+                    puregero.multipaper.util.EntityNbt.restoreLeash(entity2);
                     return entity2;
                 } else {
                     EntityRemovePacket.setEntityRemoved(uuid, Entity.RemovalReason.UNLOADED_TO_CHUNK, 20);
@@ -103,26 +106,28 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
         } else if (entity instanceof ServerPlayer player) {
             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
         } else {
-            entity.load(tag);
-            if (entity.tracker != null) {
-                entity.tracker.serverEntity.teleportDelay = 10000;
+            puregero.multipaper.util.EntityNbt.load(entity, tag);
+            if (entity.moonrise$getTrackedEntity() != null) {
+                entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
             }
         }
 
-        if (tag.contains("Passengers", 9)) {
-            ListTag nbttaglist = tag.getList("Passengers", 10);
+        if (entity != null && tag.contains("Passengers")) {
+            ListTag nbttaglist = tag.getListOrEmpty("Passengers");
 
             for (int i = 0; i < nbttaglist.size(); ++i) {
-                CompoundTag passengerTag = nbttaglist.getCompound(i);
-                Entity passenger = loadEntity(level, passengerTag, passengerTag.getUUID("UUID"));
+                CompoundTag passengerTag = nbttaglist.getCompoundOrEmpty(i);
+                UUID passengerUuid = passengerTag.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+                if (passengerUuid == null) continue;
+                Entity passenger = loadEntity(level, passengerTag, passengerUuid);
 
-                if (passenger != null) {
-                    passenger.startRiding(entity, true);
+                if (passenger != null && passenger.getVehicle() != entity) {
+                    passenger.startRiding(entity, true, false);
                 }
             }
         }
 
-        if (entity instanceof Mob mob) mob.restoreLeashFromSave();
+        puregero.multipaper.util.EntityNbt.restoreLeash(entity);
 
         return entity;
     }

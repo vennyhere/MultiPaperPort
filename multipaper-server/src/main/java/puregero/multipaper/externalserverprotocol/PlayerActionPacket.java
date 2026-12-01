@@ -21,9 +21,9 @@ public class PlayerActionPacket extends ExternalServerPacket {
     private static final Logger LOGGER = LogManager.getLogger(PlayerActionPacket.class.getSimpleName());
 
     private final UUID uuid;
-    private final Packet<ServerGamePacketListener> action;
+    private final Packet<? super ServerGamePacketListener> action;
 
-    public PlayerActionPacket(ServerPlayer player, Packet<ServerGamePacketListener> action) {
+    public PlayerActionPacket(ServerPlayer player, Packet<? super ServerGamePacketListener> action) {
         this.uuid = player.getUUID();
         this.action = action;
     }
@@ -31,7 +31,7 @@ public class PlayerActionPacket extends ExternalServerPacket {
     public PlayerActionPacket(FriendlyByteBuf in) {
         uuid = in.readUUID();
 
-        action = (Packet<ServerGamePacketListener>) puregero.multipaper.util.PacketSerializer.readServerbound(in.readByteArray());
+        action = (Packet<? super ServerGamePacketListener>) puregero.multipaper.util.PacketSerializer.readServerbound(in.readByteArray());
     }
 
     @Override

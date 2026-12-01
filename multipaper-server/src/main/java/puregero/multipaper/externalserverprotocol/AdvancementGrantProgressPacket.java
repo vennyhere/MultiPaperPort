@@ -18,9 +18,9 @@ public class AdvancementGrantProgressPacket extends ExternalServerPacket {
     private final String advancement;
     private final String criterion;
 
-    public AdvancementGrantProgressPacket(ServerPlayer player, Advancement advancement, String criterion) {
+    public AdvancementGrantProgressPacket(ServerPlayer player, net.minecraft.advancements.AdvancementHolder advancement, String criterion) {
         this.uuid = player.getUUID();
-        this.advancement = advancement.getId().toString();
+        this.advancement = advancement.id().toString();
         this.criterion = criterion;
     }
 
@@ -42,14 +42,15 @@ public class AdvancementGrantProgressPacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             updatingAdvancements = true;
             ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
-            if (player != null) {
-                player.getAdvancements().award(player.getServer().getAdvancements().getAdvancement(new Identifier(advancement)), criterion);
+            net.minecraft.advancements.AdvancementHolder holder = MinecraftServer.getServer().getAdvancements().get(Identifier.parse(advancement));
+            if (player != null && holder != null) {
+                player.getAdvancements().award(holder, criterion);
             }
             updatingAdvancements = false;
         });
     }
 
-    public static void onAdvancementGrantProgress(ServerPlayer player, Advancement advancement, String criterion) {
+    public static void onAdvancementGrantProgress(ServerPlayer player, net.minecraft.advancements.AdvancementHolder advancement, String criterion) {
         if (!updatingAdvancements) {
             MultiPaper.broadcastPacketToExternalServers(new AdvancementGrantProgressPacket(player, advancement, criterion));
         }

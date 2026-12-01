@@ -113,14 +113,14 @@ public class MultiPaperEntitiesHandler {
     }
 
     public static void onEntitiesUnload(NewChunkHolder newChunkHolder) {
-        MultiPaper.getConnection().send(new UnsubscribeEntitiesMessage(newChunkHolder.world.convertable.getLevelId(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
+        MultiPaper.getConnection().send(new UnsubscribeEntitiesMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
 
         // Clear our cache of other servers that are subscribed to this chunk
         newChunkHolder.externalEntitiesSubscribers.clear();
     }
 
     public static void willWriteEntities(NewChunkHolder newChunkHolder) {
-        MultiPaper.getConnection().send(new WillSaveEntitiesLaterMessage(newChunkHolder.world.convertable.getLevelId(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
+        MultiPaper.getConnection().send(new WillSaveEntitiesLaterMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
     }
 
     public static void onChunkMove(Entity entity, BlockPos to, BlockPos from) {
@@ -154,7 +154,7 @@ public class MultiPaperEntitiesHandler {
             for (ExternalServer fromServer : chunkFrom.moonrise$getChunkHolder().externalEntitiesSubscribers) {
                 if (fromServer.getConnection() != null && !chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers.contains(fromServer)) {
                     // Entity is leaving another server's area, make sure they know this
-                    MultiPaper.runSync(() -> fromServer.getConnection().send(new EntityUpdatePacket(entity, new ClientboundTeleportEntityPacket(entity))));
+                    MultiPaper.runSync(() -> fromServer.getConnection().send(new EntityUpdatePacket(entity, puregero.multipaper.util.EntityPackets.teleport(entity))));
                 }
             }
             for (ExternalServer toServer : chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers) {
@@ -163,7 +163,7 @@ public class MultiPaperEntitiesHandler {
                     MultiPaper.runSync(() -> {
                         if (entity instanceof ServerPlayer) {
                             // Ensure the player's position is up to date
-                            MultiPaper.runSync(() -> toServer.getConnection().send(new EntityUpdatePacket(entity, new ClientboundTeleportEntityPacket(entity))));
+                            MultiPaper.runSync(() -> toServer.getConnection().send(new EntityUpdatePacket(entity, puregero.multipaper.util.EntityPackets.teleport(entity))));
                         } else {
                             MultiPaper.runSync(() -> {
                                 EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity, List.of(toServer));
@@ -206,28 +206,28 @@ public class MultiPaperEntitiesHandler {
                 setRemovedRecursive(entity);
                 return;
             }
-            entity.preserveMotion = true;
             setFallDistance(entity, vector.y);
             if (moveEntityPacket.hasRotation()) {
-                entity.moveTo(vector.x, vector.y, vector.z, moveEntityPacket.getyRot() * 360f / 256, moveEntityPacket.getxRot() * 360f / 256);
+                entity.snapTo(vector.x, vector.y, vector.z, moveEntityPacket.getYRot(), moveEntityPacket.getXRot());
             } else {
                 // Include y-rot and x-rot, as without it, it teleports players
-                entity.moveTo(vector.x, vector.y, vector.z, entity.getYRot(), entity.getXRot());
+                entity.snapTo(vector.x, vector.y, vector.z, entity.getYRot(), entity.getXRot());
             }
             entity.onGround = moveEntityPacket.isOnGround();
         } else if (packet instanceof ClientboundTeleportEntityPacket teleportEntityPacket) {
-            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) teleportEntityPacket.getX(), (int) teleportEntityPacket.getY(), (int) teleportEntityPacket.getZ())))) {
+            net.minecraft.world.entity.PositionMoveRotation target = net.minecraft.world.entity.PositionMoveRotation.calculateAbsolute(net.minecraft.world.entity.PositionMoveRotation.of(entity), teleportEntityPacket.change(), teleportEntityPacket.relatives());
+            Vec3 pos = target.position();
+            if (!(entity instanceof ServerPlayer) &&!((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(pos)))) {
                 setRemovedRecursive(entity);
                 return;
             }
-            entity.preserveMotion = true;
-            setFallDistance(entity, teleportEntityPacket.getY());
-            entity.moveTo(teleportEntityPacket.getX(), teleportEntityPacket.getY(), teleportEntityPacket.getZ(), teleportEntityPacket.getyRot() * 360f / 256, teleportEntityPacket.getxRot() * 360f / 256);
-            entity.onGround = teleportEntityPacket.isOnGround();
+            setFallDistance(entity, pos.y);
+            entity.snapTo(pos.x, pos.y, pos.z, target.yRot(), target.xRot());
+            entity.onGround = teleportEntityPacket.onGround();
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
-            entity.setDeltaMovement(setEntityMotionPacket.getXa() / 8000.0D, setEntityMotionPacket.getYa() / 8000.0D, setEntityMotionPacket.getZa() / 8000.0D);
+            entity.setDeltaMovement(setEntityMotionPacket.getMovement());
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
-            entity.setYHeadRot(rotateHeadPacket.getYHeadRot() * 360f / 256);
+            entity.setYHeadRot(rotateHeadPacket.getYHeadRot());
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
             if (entity instanceof ExternalPlayer) {
                 ((ExternalPlayer) entity).updatingData = true;
@@ -236,7 +236,7 @@ public class MultiPaperEntitiesHandler {
             entity.getEntityData().assignValues(setEntityDataPacket.packedItems());
             if (entity instanceof LivingEntity livingEntity) {
                 for (SynchedEntityData.DataValue<?> item : setEntityDataPacket.packedItems()) {
-                    if (item.id() == LivingEntity.DATA_HEALTH_ID.getId()) {
+                    if (item.id() == LivingEntity.DATA_HEALTH_ID.id()) {
                         // Dumb CraftBukkit needs us to set the health using setHealth instead of simply updating the entity data
                         livingEntity.setHealth((Float) item.value());
                     }
@@ -244,10 +244,11 @@ public class MultiPaperEntitiesHandler {
             }
 
             // Due 1.19.3 packet changes when apply the values we should resync it to local players.
-            if (entity.tracker != null) {
-                entity.tracker.seenBy.forEach(serverplayerconnection -> {
+            if (entity.moonrise$getTrackedEntity() != null) {
+                entity.moonrise$getTrackedEntity().seenBy.forEach(serverplayerconnection -> {
                     if (MultiPaper.isRealPlayer(serverplayerconnection.getPlayer())) {
-                        entity.getEntityData().refresh(serverplayerconnection.getPlayer());
+                        java.util.List<SynchedEntityData.DataValue<?>> values = entity.getEntityData().getNonDefaultValues();
+                        if (values != null) serverplayerconnection.send(new ClientboundSetEntityDataPacket(entity.getId(), values));
                     }
                 });
             }
@@ -257,33 +258,33 @@ public class MultiPaperEntitiesHandler {
             }
         } else if (packet instanceof ClientboundUpdateAttributesPacket updateAttributesPacket) {
             for (ClientboundUpdateAttributesPacket.AttributeSnapshot snapshot : updateAttributesPacket.getValues()) {
-                AttributeInstance instance = ((LivingEntity) entity).getAttribute(snapshot.getAttribute());
-                instance.setBaseValue(snapshot.getBase());
+                AttributeInstance instance = ((LivingEntity) entity).getAttribute(snapshot.attribute());
+                instance.setBaseValue(snapshot.base());
                 instance.removeModifiers();
-                for (AttributeModifier modifier : snapshot.getModifiers()) {
+                for (AttributeModifier modifier : snapshot.modifiers()) {
                     instance.addPermanentModifier(modifier);
                 }
             }
         } else if (packet instanceof ClientboundAnimatePacket animatePacket) {
-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
+            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
+                trackedEntity.sendToTrackingPlayers(new ClientboundAnimatePacket(entity, animatePacket.getAction()));
             }
         } else if (packet instanceof ClientboundDamageEventPacket damageEventPacket) {
-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
+            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundDamageEventPacket(entity, damageEventPacket.getSource(entity.level())));
+                trackedEntity.sendToTrackingPlayers(new ClientboundDamageEventPacket(entity, damageEventPacket.getSource(entity.level())));
             }
         } else if (packet instanceof ClientboundEntityEventPacket entityEventPacket) {
-            ChunkMap.TrackedEntity trackedEntity = entity.tracker;
+            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
             if (trackedEntity != null) {
-                trackedEntity.broadcast(new ClientboundEntityEventPacket(entity, entityEventPacket.getEventId()));
+                trackedEntity.sendToTrackingPlayers(new ClientboundEntityEventPacket(entity, entityEventPacket.getEventId()));
             }
         } else if (packet instanceof ClientboundSetEquipmentPacket setEquipmentPacket) {
-            for (Pair<EquipmentSlot, ItemStack> pair : setEquipmentPacket.getSlots()) {
-                entity.setItemSlot(pair.getFirst(), pair.getSecond());
-            }
             if (entity instanceof LivingEntity livingEntity) {
+                for (Pair<EquipmentSlot, ItemStack> pair : setEquipmentPacket.getSlots()) {
+                    livingEntity.setItemSlot(pair.getFirst(), pair.getSecond());
+                }
                 livingEntity.detectEquipmentUpdates();
             }
         } else {
@@ -311,7 +312,7 @@ public class MultiPaperEntitiesHandler {
             }
             for (Entity passenger : entities) {
                 if (!entity.getPassengers().contains(passenger)) {
-                    passenger.startRiding(entity, true);
+                    passenger.startRiding(entity, true, false);
                 }
             }
             modifyingPassengers = false;

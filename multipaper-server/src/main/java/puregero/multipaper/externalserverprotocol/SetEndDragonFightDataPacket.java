@@ -26,13 +26,13 @@ public class SetEndDragonFightDataPacket extends ExternalServerPacket {
 
     public SetEndDragonFightDataPacket(FriendlyByteBuf in) {
         this.world = in.readUUID();
-        this.data = in.readJsonWithCodec(EndDragonFight.Data.CODEC);
+        this.data = EndDragonFight.Data.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, in.readNbt()).getOrThrow();
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(this.world);
-        out.writeJsonWithCodec(EndDragonFight.Data.CODEC, this.data);
+        out.writeNbt(EndDragonFight.Data.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, this.data).getOrThrow());
     }
 
     @Override

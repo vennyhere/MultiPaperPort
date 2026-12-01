@@ -89,11 +89,12 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         future2.addListener(future1 -> {
         // MultiPaper end
 
-        channel.pipeline()
-                .addLast("prepender", new MessageLengthEncoder())
-                .addLast("encoder", new PacketEncoder(PacketFlow.SERVERBOUND));
-        channel.attr(Connection.ATTRIBUTE_PROTOCOL).set(ConnectionProtocol.HANDSHAKING);
-        channel.writeAndFlush(new ClientIntentionPacket(address + "\00" + secret, port, ConnectionProtocol.STATUS))
+        // Since 1.20.5 packets are encoded by protocol-bound codecs, encode the handshake ourselves and send it length prefixed
+        channel.pipeline().addLast("prepender", new MessageLengthEncoder());
+        io.netty.buffer.ByteBuf handshake = io.netty.buffer.Unpooled.buffer();
+        net.minecraft.network.protocol.handshake.HandshakeProtocols.SERVERBOUND.codec().encode(handshake,
+                new ClientIntentionPacket(net.minecraft.SharedConstants.getCurrentVersion().protocolVersion(), address + "\00" + secret, port, net.minecraft.network.protocol.handshake.ClientIntent.STATUS));
+        channel.writeAndFlush(handshake)
                 .addListener(future -> {
                     if (future.isSuccess()) {
                         setupPipeline();
@@ -138,7 +139,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
             if (future.isDone()) {
                 for (ServerPlayer player : DedicatedServer.getServer().getPlayerList().players) {
                     if (player instanceof ExternalPlayer && ((ExternalPlayer) player).externalServerConnection == this) {
-                        MultiPaper.runSync(() -> player.connection.disconnect("External server disconnected"));
+                        MultiPaper.runSync(() -> player.connection.disconnect(net.minecraft.network.chat.Component.literal("External server disconnected"), io.papermc.paper.connection.DisconnectionReason.UNKNOWN));
                     }
                 }
             }

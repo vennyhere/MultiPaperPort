@@ -24,6 +24,10 @@ import java.io.IOException;
 
 public class SendTickListPacket extends ExternalServerPacket {
 
+    // Same codecs that SerializableChunkData uses to save tick lists since 1.21.2
+    private static final com.mojang.serialization.Codec<java.util.List<net.minecraft.world.ticks.SavedTick<Block>>> BLOCK_TICKS_CODEC = net.minecraft.world.ticks.SavedTick.codec(BuiltInRegistries.BLOCK.byNameCodec()).listOf();
+    private static final com.mojang.serialization.Codec<java.util.List<net.minecraft.world.ticks.SavedTick<Fluid>>> FLUID_TICKS_CODEC = net.minecraft.world.ticks.SavedTick.codec(BuiltInRegistries.FLUID.byNameCodec()).listOf();
+
     private static final Logger LOGGER = LogManager.getLogger(SendTickListPacket.class.getSimpleName());
 
     private final String world;
@@ -32,13 +36,14 @@ public class SendTickListPacket extends ExternalServerPacket {
     private final CompoundTag tag;
 
     public SendTickListPacket(LevelChunk chunk) {
-        this.world = chunk.level.convertable.getLevelId();
+        this.world = chunk.level.getWorld().getName();
         this.cx = chunk.locX;
         this.cz = chunk.locZ;
 
         tag = new CompoundTag();
-        tag.put("block_ticks", chunk.blockTicks.save(chunk.level.getLevelData().getGameTime(), (block) -> BuiltInRegistries.BLOCK.getKey(block).toString()));
-        tag.put("fluid_ticks", chunk.fluidTicks.save(chunk.level.getLevelData().getGameTime(), (fluidtype) -> BuiltInRegistries.FLUID.getKey(fluidtype).toString()));
+        long gameTime = chunk.level.getLevelData().getGameTime();
+        tag.store("block_ticks", BLOCK_TICKS_CODEC, chunk.blockTicks.pack(gameTime));
+        tag.store("fluid_ticks", FLUID_TICKS_CODEC, chunk.fluidTicks.pack(gameTime));
     }
 
     public SendTickListPacket(FriendlyByteBuf in) {
@@ -78,14 +83,14 @@ public class SendTickListPacket extends ExternalServerPacket {
             if (level != null && level.getChunkIfLoaded(cx, cz) != null) {
                 long now = level.getLevelData().getGameTime();
 
-                LevelChunkTicks<Block> blockTicks = LevelChunkTicks.load(tag.getList("block_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(s)), chunk.getPos());
+                LevelChunkTicks<Block> blockTicks = new LevelChunkTicks<>(blockTickList());
                 blockTicks.unpack(now);
                 blockTicks.removeIf(scheduled -> {
                     level.getBlockTicks().schedule(scheduled);
                     return true;
                 });
 
-                LevelChunkTicks<Fluid> fluidTicks = LevelChunkTicks.load(tag.getList("fluid_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.FLUID.getOptional(Identifier.tryParse(s)), chunk.getPos());
+                LevelChunkTicks<Fluid> fluidTicks = new LevelChunkTicks<>(fluidTickList());
                 fluidTicks.unpack(now);
                 fluidTicks.removeIf(scheduled -> {
                     level.getFluidTicks().schedule(scheduled);
@@ -93,16 +98,24 @@ public class SendTickListPacket extends ExternalServerPacket {
                 });
             } else if (chunk instanceof LevelChunk levelChunk) {
                 levelChunk.unregisterTickContainerFromLevel(level);
-                levelChunk.blockTicks = LevelChunkTicks.load(tag.getList("block_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(s)), chunk.getPos());
-                levelChunk.fluidTicks = LevelChunkTicks.load(tag.getList("fluid_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.FLUID.getOptional(Identifier.tryParse(s)), chunk.getPos());
+                levelChunk.blockTicks = new LevelChunkTicks<>(blockTickList());
+                levelChunk.fluidTicks = new LevelChunkTicks<>(fluidTickList());
                 levelChunk.unpackTicks(level.getLevelData().getGameTime());
                 if (levelChunk.loaded) levelChunk.registerTickContainerInLevel(level);
             } else if (chunk instanceof ProtoChunk protoChunk) {
-                protoChunk.blockTicks = ProtoChunkTicks.load(tag.getList("block_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(s)), chunk.getPos());
-                protoChunk.fluidTicks = ProtoChunkTicks.load(tag.getList("fluid_ticks", Tag.TAG_COMPOUND), s -> BuiltInRegistries.FLUID.getOptional(Identifier.tryParse(s)), chunk.getPos());
+                protoChunk.blockTicks = ProtoChunkTicks.load(blockTickList());
+                protoChunk.fluidTicks = ProtoChunkTicks.load(fluidTickList());
             } else {
                 LOGGER.warn("Received tick lists for an unloaded chunk " + world + "," + cx + "," + cz);
             }
         });
+    }
+
+    private java.util.List<net.minecraft.world.ticks.SavedTick<Block>> blockTickList() {
+        return net.minecraft.world.ticks.SavedTick.filterTickListForChunk(tag.read("block_ticks", BLOCK_TICKS_CODEC).orElse(java.util.List.of()), new net.minecraft.world.level.ChunkPos(cx, cz));
+    }
+
+    private java.util.List<net.minecraft.world.ticks.SavedTick<Fluid>> fluidTickList() {
+        return net.minecraft.world.ticks.SavedTick.filterTickListForChunk(tag.read("fluid_ticks", FLUID_TICKS_CODEC).orElse(java.util.List.of()), new net.minecraft.world.level.ChunkPos(cx, cz));
     }
 }

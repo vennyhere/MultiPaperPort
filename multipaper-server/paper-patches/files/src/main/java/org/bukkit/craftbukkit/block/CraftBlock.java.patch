@@ -1,9 +1,9 @@
 --- a/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
 +++ b/src/main/java/org/bukkit/craftbukkit/block/CraftBlock.java
-@@ -438,6 +_,19 @@
+@@ -437,6 +_,18 @@
+         }
      }
  
-     @Override
 +    // MultiPaper start
 +    @Override
 +    public boolean isInExternalChunk() {
@@ -16,7 +16,6 @@
 +    }
 +    // MultiPaper end
 +
-+    @Override
+     @Override
      public int getBlockPower() {
          return this.getBlockPower(BlockFace.SELF);
-     }

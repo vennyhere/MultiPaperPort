@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.network.protocol.game.ServerGamePacketListener;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
@@ -17,7 +17,6 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -57,9 +56,9 @@ public class MultiPaperInventoryHandler {
             if (player.openContainer == server) {
                 player.openContainer = null;
             }
-        } else if (packet instanceof ClientboundSetCarriedItemPacket setCarriedItemPacket) {
+        } else if (packet instanceof ClientboundSetHeldSlotPacket setHeldSlotPacket) {
             // An external server is changing the selected item in the hotbar
-            player.getInventory().selected = setCarriedItemPacket.getSlot();
+            player.getInventory().setSelectedSlot(setHeldSlotPacket.slot());
         } else if (packet instanceof ClientboundSetExperiencePacket setExperiencePacket) {
             // An external server is changing the player's experience level
             player.experienceLevel = setExperiencePacket.getExperienceLevel();
@@ -67,13 +66,9 @@ public class MultiPaperInventoryHandler {
             player.totalExperience = setExperiencePacket.getTotalExperience();
         } else if (packet instanceof ClientboundPlayerPositionPacket playerPositionPacket) {
             // An external server is teleporting the player
-            double x = playerPositionPacket.getRelativeArguments().contains(RelativeMovement.X) ? player.getX() : 0.0D;
-            double y = playerPositionPacket.getRelativeArguments().contains(RelativeMovement.Y) ? player.getY() : 0.0D;
-            double z = playerPositionPacket.getRelativeArguments().contains(RelativeMovement.Z) ? player.getZ() : 0.0D;
-            float yaw = playerPositionPacket.getRelativeArguments().contains(RelativeMovement.Y_ROT) ? player.getYRot() : 0.0F;
-            float pitch = playerPositionPacket.getRelativeArguments().contains(RelativeMovement.X_ROT) ? player.getXRot() : 0.0F;
-            player.connection.teleport(x + playerPositionPacket.getX(), y + playerPositionPacket.getY(), z + playerPositionPacket.getZ(), yaw + playerPositionPacket.getYRot(), pitch + playerPositionPacket.getXRot(), playerPositionPacket.getRelativeArguments());
-            server.getConnection().send(new PlayerActionPacket(player, new ServerboundAcceptTeleportationPacket(playerPositionPacket.getId())));
+            // ServerGamePacketListenerImpl#teleport resolves the relative flags against the player's current position
+            player.connection.teleport(playerPositionPacket.change(), playerPositionPacket.relatives());
+            server.getConnection().send(new PlayerActionPacket(player, new ServerboundAcceptTeleportationPacket(playerPositionPacket.id())));
             return true;
         }
 
@@ -132,8 +127,8 @@ public class MultiPaperInventoryHandler {
         NonNullListFilter<ItemStack> component = null;
         switch (name) {
             case "items" -> component = player.getInventory().items;
-            case "armor" -> component = player.getInventory().armor;
-            case "offhand" -> component = player.getInventory().offhand;
+            case "armor" -> component = getEquipmentFilter(player).armor;
+            case "offhand" -> component = getEquipmentFilter(player).offhand;
             case "enderchest" -> MultiPaperEnderChestHandler.updateInventory(player, slot, item);
             default -> throw new IllegalArgumentException("Unknown inventory component of " + name);
         }
@@ -198,7 +193,7 @@ public class MultiPaperInventoryHandler {
         for (Runnable runnable : new Runnable[]{
                 () -> removeFromContainerMenu(player, itemToRemove, player.containerMenu),
                 () -> removeFromContainerMenu(player, itemToRemove, player.inventoryMenu),
-                () -> removeFromInventory(player, itemToRemove, player.getInventory().compartments),
+                () -> removeFromInventory(player, itemToRemove, getComponents(player)),
                 () -> removeFromItemEntities(player, itemToRemove),
         }) {
             runnable.run();
@@ -241,7 +236,7 @@ public class MultiPaperInventoryHandler {
                 LOGGER.info("{}: Removing {}x of {} from item entity at {}", player.getScoreboardName(), count, itemToRemove, entity.position());
                 entity.remove(Entity.RemovalReason.DISCARDED); // Remove the item entity to update the item inside
                 if (!item.isEmpty()) {
-                    entity.spawnAtLocation(item, 0); // Respawn it if it has items left
+                    entity.spawnAtLocation((ServerLevel) entity.level(), item); // Respawn it if it has items left
                 }
             });
         }
@@ -251,7 +246,7 @@ public class MultiPaperInventoryHandler {
         if (itemToRemove.isEmpty()) return;
 
         ItemStack item = getter.get();
-        if (ItemStack.isSameItemSameTags(item, itemToRemove)) {
+        if (ItemStack.isSameItemSameComponents(item, itemToRemove)) {
             int itemCount = item.getCount();
             if (item.getCount() < itemToRemove.getCount()) {
                 item.setCount(0);
@@ -266,26 +261,23 @@ public class MultiPaperInventoryHandler {
     }
 
     private static boolean isSameItemSameTagIgnoringDurability(ItemStack left, ItemStack right) {
-        boolean hasLeftDurability = false;
-        boolean hasRightDurability = false;
-        int leftDurability = left.getDamageValue();
-        int rightDurability = right.getDamageValue();
+        if (!left.is(right.getItem())) return false;
+        if (left.isEmpty() && right.isEmpty()) return true;
+        // Compare the components with the damage component removed from both
+        ItemStack leftCopy = left.copy();
+        ItemStack rightCopy = right.copy();
+        leftCopy.remove(net.minecraft.core.component.DataComponents.DAMAGE);
+        rightCopy.remove(net.minecraft.core.component.DataComponents.DAMAGE);
+        return ItemStack.isSameItemSameComponents(leftCopy, rightCopy);
+    }
 
-        if (left.getTag() != null && left.getTag().contains("Damage")) {
-            hasLeftDurability = true;
-            left.getTag().remove("Damage");
-        }
-        if (right.getTag() != null) {
-            hasRightDurability = true;
-            right.getTag().remove("Damage");
-        }
+    public static EquipmentFilter getEquipmentFilter(ServerPlayer player) {
+        return player.getInventory().equipment.multiPaperListener;
+    }
 
-        boolean result = ItemStack.isSameItemSameTags(left, right);
-
-        if (hasLeftDurability) left.getTag().putInt("Damage", leftDurability);
-        if (hasRightDurability) right.getTag().putInt("Damage", rightDurability);
-
-        return result;
+    public static List<NonNullListFilter<ItemStack>> getComponents(ServerPlayer player) {
+        EquipmentFilter equipment = getEquipmentFilter(player);
+        return List.of(player.getInventory().items, equipment.armor, equipment.offhand);
     }
 
     /**
@@ -325,13 +317,11 @@ public class MultiPaperInventoryHandler {
                 if (inventoryComponent.dirty[i] || inventoryComponent.get(i).dirty) {
                     CompoundTag item = new CompoundTag();
                     item.putInt("Slot", i);
-                    inventoryComponent.get(i).save(item);
+                    puregero.multipaper.util.ItemNbt.save(inventoryComponent.get(i), item, "Item");
                     items.add(item);
 
                     if (!MultiPaper.isRealPlayer(player)) {
-                        CompoundTag replacingItem = new CompoundTag();
-                        inventoryComponent.lastItems.get(i).save(replacingItem);
-                        item.put("Replacing", replacingItem);
+                        puregero.multipaper.util.ItemNbt.save(inventoryComponent.lastItems.get(i), item, "Replacing");
                     }
 
                     inventoryComponent.dirty[i] = false;
@@ -350,16 +340,12 @@ public class MultiPaperInventoryHandler {
     }
 
     public static void sendFullInventoryUpdate(ServerPlayer player, ExternalServerConnection... connections) {
-        for (NonNullListFilter<? extends ItemStack> inventoryComponent : new NonNullListFilter[] {
-                player.getInventory().items,
-                player.getInventory().armor,
-                player.getInventory().offhand,
-        }) {
+        for (NonNullListFilter<? extends ItemStack> inventoryComponent : getComponents(player)) {
             ListTag items = new ListTag();
             for (int i = 0; i < inventoryComponent.size(); i++) {
                 CompoundTag item = new CompoundTag();
                 item.putInt("Slot", i);
-                inventoryComponent.get(i).save(item);
+                puregero.multipaper.util.ItemNbt.save(inventoryComponent.get(i), item, "Item");
                 items.add(item);
             }
 

@@ -1,0 +1,14 @@
+--- a/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
++++ b/src/main/java/org/bukkit/craftbukkit/inventory/CraftAbstractInventoryView.java
+@@ -112,6 +_,11 @@
+         // Paper end - Fix crafter slot ID conversions
+ 
+         int numInTop = this.getTopInventory().getSize();
++        // MultiPaper start - Fix opening a player's inventory
++        if (this.getType() == InventoryType.PLAYER) {
++            numInTop = numInTop / 9 * 9;
++        }
++        // MultiPaper end
+         // Index from the top inventory as having slots from [0,size]
+         if (rawSlot < numInTop) {
+             return rawSlot;

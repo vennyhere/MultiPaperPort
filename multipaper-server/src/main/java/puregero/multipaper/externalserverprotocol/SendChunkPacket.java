@@ -9,7 +9,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.Bukkit;
@@ -89,9 +90,9 @@ public class SendChunkPacket extends ExternalServerPacket {
                 } else if (holder == null) {
                     LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " but no chunk is loaded here");
                 } else if (holder.getCurrentChunk() instanceof LevelChunk) {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getString("Status") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
                 } else {
-                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getString("Status") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
+                    LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
                     forceChunkUnsafeUnload(world, cx, cz);
                 }
             }
@@ -101,8 +102,13 @@ public class SendChunkPacket extends ExternalServerPacket {
     }
 
     private ChunkAccess loadChunk(ServerLevel level, ChunkPos pos, CompoundTag tag) {
-        ChunkSerializer.InProgressChunkHolder newChunk = ChunkSerializer.loadChunk(level, level.getPoiManager(), pos, tag, true);
-        return newChunk.protoChunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : newChunk.protoChunk;
+        // ChunkSerializer was split into SerializableChunkData parse (any thread) + read in 1.21.2
+        SerializableChunkData data = SerializableChunkData.parse(level, level.palettedContainerFactory(), tag);
+        if (data == null) {
+            throw new IllegalStateException("Received chunk " + pos + " without a status");
+        }
+        ProtoChunk protoChunk = data.read(level, level.getPoiManager(), level.getChunkSource().chunkMap.storageInfo(), pos);
+        return protoChunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : protoChunk;
     }
 
     public static void forceChunkUnsafeUnload(String world, int cx, int cz) {

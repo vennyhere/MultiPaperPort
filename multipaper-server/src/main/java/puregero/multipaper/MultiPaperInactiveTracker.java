@@ -17,7 +17,7 @@ public class MultiPaperInactiveTracker {
     }
 
     public void track(Entity entity) {
-        if (MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking > 1 && !entity.sendChangesThisTick && entity.tracker != null) {
+        if (MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking > 1 && !entity.sendChangesThisTick && entity.moonrise$getTrackedEntity() != null) {
             entity.sendChangesThisTick = true;
             entitiesToSendChangesThisTick.add(entity);
         }
@@ -26,28 +26,28 @@ public class MultiPaperInactiveTracker {
     public boolean tick() {
         int tickCount = level.getServer().getTickCount();
         if (MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking > 1 && tickCount % MultiPaperConfiguration.get().optimizations.ticksPerInactiveEntityTracking != 0) {
-            level.timings.trackerInactive.startTiming();
-            try {
+            {
                 Iterator<Entity> iterator = entitiesToSendChangesThisTick.iterator();
                 while (iterator.hasNext()) {
                     Entity entity = iterator.next();
 
-                    if (entity.tracker == null) {
+                    net.minecraft.server.level.ChunkMap.TrackedEntity tracker = entity.moonrise$getTrackedEntity();
+                    ca.spottedleaf.moonrise.patches.chunk_system.level.chunk.ChunkData chunkData = ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity) entity).moonrise$getChunkData();
+                    if (tracker == null || chunkData == null) {
                         entity.sendChangesThisTick = false;
                         iterator.remove();
                         continue;
                     }
 
-                    if (tickCount - entity.tracker.serverEntity.lastChangesSent >= entity.tracker.serverEntity.updateInterval) {
-                        entity.tracker.serverEntity.lastChangesSent = tickCount;
-                        entity.tracker.updatePlayers(entity.getPlayersInTrackRange());
-                        entity.tracker.serverEntity.sendChanges();
+                    if (tickCount - tracker.serverEntity.lastChangesSent >= tracker.serverEntity.updateInterval) {
+                        tracker.serverEntity.lastChangesSent = tickCount;
+                        // Moonrise updates the tracked players from the nearby players of the entity's chunk
+                        ((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity) tracker).moonrise$tick(chunkData.nearbyPlayers);
+                        tracker.serverEntity.sendChanges();
                         entity.sendChangesThisTick = false;
                         iterator.remove();
                     }
                 }
-            } finally {
-                level.timings.trackerInactive.stopTiming();
             }
             return true;
         }

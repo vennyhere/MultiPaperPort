@@ -45,7 +45,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
             String type = in.readUtf();
             String subtype = in.readUtf();
 
-            StatType<?> statType = BuiltInRegistries.STAT_TYPE.get(new Identifier(type));
+            StatType<?> statType = BuiltInRegistries.STAT_TYPE.getValue(Identifier.parse(type));
             Stat<?> stat = getStat(statType, subtype);
 
             stats.put(stat, in.readInt());
@@ -53,9 +53,9 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
     }
 
     private static <T> Stat<T> getStat(StatType<T> type, String subtype) {
-        Identifier subtypeLocation = new Identifier(subtype);
+        Identifier subtypeLocation = Identifier.parse(subtype);
         Registry<T> typeRegistry = type.getRegistry();
-        return type.get(typeRegistry.get(subtypeLocation));
+        return type.get(typeRegistry.getValue(subtypeLocation));
     }
 
     private static <T> Identifier getStatLocation(Stat<T> stat) {

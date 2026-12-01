@@ -1,13 +1,10 @@
 package puregero.multipaper.externalserverprotocol;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import puregero.multipaper.ExternalServerConnection;
@@ -21,39 +18,23 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
     private static boolean settingRespawnPosition = false;
 
     private final UUID uuid;
-    private final ResourceKey<Level> dimension;
-    private final BlockPos pos;
-    private final float angle;
-    private final boolean forced;
+    private final ServerPlayer.@Nullable RespawnConfig respawnConfig;
 
     public PlayerSetRespawnPosition(ServerPlayer player) {
         this.uuid = player.getUUID();
-        this.dimension = player.respawnDimension;
-        this.pos = player.respawnPosition;
-        this.angle = player.respawnAngle;
-        this.forced = player.respawnForced;
+        this.respawnConfig = player.getRespawnConfig();
     }
 
     public PlayerSetRespawnPosition(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        dimension = ResourceKey.create(Registries.DIMENSION, new Identifier(in.readUtf()));
-        pos = in.readBoolean() ? BlockPos.of(in.readLong()) : null;
-        angle = in.readFloat();
-        forced = in.readBoolean();
+        // Since 1.21.9 the respawn dimension, position, angles and forced flag are a single RespawnConfig
+        respawnConfig = in.readNullable(buf -> ServerPlayer.RespawnConfig.CODEC.parse(NbtOps.INSTANCE, ((FriendlyByteBuf) buf).readNbt()).getOrThrow());
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(uuid);
-        out.writeUtf(dimension.location().toString());
-
-        out.writeBoolean(pos != null);
-        if (pos != null) {
-            out.writeLong(pos.asLong());
-        }
-
-        out.writeFloat(angle);
-        out.writeBoolean(forced);
+        out.writeNullable(respawnConfig, (buf, config) -> ((FriendlyByteBuf) buf).writeNbt(ServerPlayer.RespawnConfig.CODEC.encodeStart(NbtOps.INSTANCE, config).getOrThrow()));
     }
 
     @Override
@@ -67,7 +48,7 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
             }
 
             settingRespawnPosition = true;
-            player.setRespawnPosition(dimension, pos, angle, forced, false);
+            player.setRespawnPosition(respawnConfig, false);
             settingRespawnPosition = false;
         });
     }

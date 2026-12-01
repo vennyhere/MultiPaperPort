@@ -33,7 +33,7 @@
          public final RegionFileType type;
          private final PrioritisedExecutor compressionExecutor;
 -        private final ConcurrentLong2ReferenceChainedHashTable<ChunkIOTask> chunkTasks = new ConcurrentLong2ReferenceChainedHashTable<>();
-+        public final ConcurrentLong2ReferenceChainedHashTable<ChunkIOTask> chunkTasks // MultiPaper - public = new ConcurrentLong2ReferenceChainedHashTable<>();
++        public final ConcurrentLong2ReferenceChainedHashTable<ChunkIOTask> chunkTasks /* MultiPaper - public */ = new ConcurrentLong2ReferenceChainedHashTable<>();
          private final AreaDependentQueue regionIoQueue;
  
          private final AtomicLong inProgressTasks = new AtomicLong();

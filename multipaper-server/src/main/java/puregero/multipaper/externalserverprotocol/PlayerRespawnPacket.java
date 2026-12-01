@@ -2,85 +2,65 @@ package puregero.multipaper.externalserverprotocol;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.craftbukkit.CraftWorld;
+import net.minecraft.world.entity.Entity;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import puregero.multipaper.ExternalServerConnection;
 import puregero.multipaper.MultiPaper;
 
 import java.util.UUID;
 
+/**
+ * Asks the server that owns the player's connection to respawn them.
+ *
+ * Since 1.21 the respawn location is calculated inside PlayerList#respawn (ServerPlayer#findRespawnPositionAndUseSpawnBlock),
+ * so instead of forwarding a precalculated location we forward the respawn arguments and let the player's own server
+ * run the whole respawn (including the PlayerRespawnEvent).
+ */
 public class PlayerRespawnPacket extends ExternalServerPacket {
 
-    private final UUID uuid;
-    private final String world;
-    private final boolean alive;
-    private final double x;
-    private final double y;
-    private final double z;
-    private final float yaw;
-    private final float pitch;
-    private final boolean avoidSuffocation;
-    private final PlayerRespawnEvent.RespawnFlag[] respawnFlags;
+    private static final Logger LOGGER = LogManager.getLogger(PlayerRespawnPacket.class.getSimpleName());
 
-    public PlayerRespawnPacket(ServerPlayer player, ServerLevel worldserver, boolean alive, Location location, boolean avoidSuffocation, PlayerRespawnEvent.RespawnFlag[] respawnFlags) {
+    private final UUID uuid;
+    private final boolean keepInventory;
+    private final Entity.RemovalReason reason;
+    private final PlayerRespawnEvent.RespawnReason respawnReason;
+
+    public PlayerRespawnPacket(ServerPlayer player, boolean keepInventory, Entity.RemovalReason reason, PlayerRespawnEvent.RespawnReason respawnReason) {
         this.uuid = player.getUUID();
-        this.world = worldserver.convertable.getLevelId();
-        this.alive = alive;
-        this.x = location.getX();
-        this.y = location.getY();
-        this.z = location.getZ();
-        this.yaw = location.getYaw();
-        this.pitch = location.getPitch();
-        this.avoidSuffocation = avoidSuffocation;
-        this.respawnFlags = respawnFlags;
+        this.keepInventory = keepInventory;
+        this.reason = reason;
+        this.respawnReason = respawnReason;
     }
 
     public PlayerRespawnPacket(FriendlyByteBuf in) {
         uuid = in.readUUID();
-        world = in.readUtf();
-        alive = in.readBoolean();
-        x = in.readDouble();
-        y = in.readDouble();
-        z = in.readDouble();
-        yaw = in.readFloat();
-        pitch = in.readFloat();
-        avoidSuffocation = in.readBoolean();
-
-        respawnFlags = new PlayerRespawnEvent.RespawnFlag[in.readInt()];
-        for (int i = 0; i < respawnFlags.length; i++) {
-            respawnFlags[i] = PlayerRespawnEvent.RespawnFlag.valueOf(in.readUtf());
-        }
+        keepInventory = in.readBoolean();
+        reason = in.readEnum(Entity.RemovalReason.class);
+        respawnReason = in.readEnum(PlayerRespawnEvent.RespawnReason.class);
     }
 
     @Override
     public void write(FriendlyByteBuf out) {
         out.writeUUID(uuid);
-        out.writeUtf(world);
-        out.writeBoolean(alive);
-        out.writeDouble(x);
-        out.writeDouble(y);
-        out.writeDouble(z);
-        out.writeFloat(yaw);
-        out.writeFloat(pitch);
-        out.writeBoolean(avoidSuffocation);
-
-        out.writeInt(respawnFlags.length);
-        for (PlayerRespawnEvent.RespawnFlag flag : respawnFlags) {
-            out.writeUtf(flag.name());
-        }
+        out.writeBoolean(keepInventory);
+        out.writeEnum(reason);
+        out.writeEnum(respawnReason);
     }
 
     @Override
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
-            ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
             ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
 
-            level.getServer().getPlayerList().respawn(player, level, alive, new Location(level.getWorld(), x, y, z, yaw, pitch), avoidSuffocation, PlayerRespawnEvent.RespawnReason.DEATH, respawnFlags);
+            if (player == null) {
+                LOGGER.warn("Tried to respawn a non-existent player with uuid " + uuid);
+                return;
+            }
+
+            MinecraftServer.getServer().getPlayerList().respawn(player, keepInventory, reason, respawnReason);
         });
     }
 }

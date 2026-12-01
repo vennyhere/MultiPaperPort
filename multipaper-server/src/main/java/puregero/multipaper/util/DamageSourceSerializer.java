@@ -21,7 +21,7 @@ public class DamageSourceSerializer {
     private static final Logger LOGGER = LogManager.getLogger(DamageSourceSerializer.class.getSimpleName());
 
     public static void serialize(DamageSource source, FriendlyByteBuf friendlyByteBuf) throws IOException {
-        friendlyByteBuf.writeUtf(source.typeHolder().unwrapKey().orElseThrow().location().getPath());
+        friendlyByteBuf.writeUtf(source.typeHolder().unwrapKey().orElseThrow().identifier().toString());
 
         friendlyByteBuf.writeNullable(source.getEntity(), (byteBuf, causingEntity) -> {
             byteBuf.writeLong(causingEntity.getUUID().getMostSignificantBits());
@@ -39,10 +39,11 @@ public class DamageSourceSerializer {
             byteBuf.writeDouble(vec3.z);
         });
 
-        friendlyByteBuf.writeBoolean(source.isSweep());
-        friendlyByteBuf.writeBoolean(source.isMelting());
-        friendlyByteBuf.writeBoolean(source.isPoison());
+        // Since 1.20.5 CraftBukkit's sweep/melting/poison flags are expressed as a known damage cause
+        friendlyByteBuf.writeNullable(source.knownCause(), (byteBuf, cause) -> byteBuf.writeUtf(cause.name()));
         friendlyByteBuf.writeBoolean(source.isCritical());
+        friendlyByteBuf.writeBoolean(source.isScissors());
+        friendlyByteBuf.writeBoolean(source.isStonecutter());
     }
 
     public static DamageSource deserialize(Entity entity, ServerLevel level, FriendlyByteBuf friendlyByteBuf) throws IOException {
@@ -68,23 +69,19 @@ public class DamageSourceSerializer {
 
         Vec3 sourcePosition = friendlyByteBuf.readNullable(byteBuf -> new Vec3(byteBuf.readDouble(), byteBuf.readDouble(), byteBuf.readDouble()));
 
-        boolean sweep = friendlyByteBuf.readBoolean();
-        boolean melting = friendlyByteBuf.readBoolean();
-        boolean poison = friendlyByteBuf.readBoolean();
+        String knownCause = friendlyByteBuf.readNullable(FriendlyByteBuf::readUtf);
         boolean critical = friendlyByteBuf.readBoolean();
+        boolean scissors = friendlyByteBuf.readBoolean();
+        boolean stonecutter = friendlyByteBuf.readBoolean();
 
-        ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, new Identifier(msgId));
+        ResourceKey<DamageType> resourceKey = ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.parse(msgId));
+        Holder<DamageType> damageType = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(resourceKey);
 
-        return createDamageSource(entity.damageSources().getDamageType(resourceKey), causingEntity, directEntity, sourcePosition, sweep, melting, poison, critical);
-    }
-
-    private static DamageSource createDamageSource(Holder<DamageType> damageType, Entity causingEntity, Entity directEntity, Vec3 sourcePosition, boolean sweep, boolean melting, boolean poison, boolean critical) {
-        DamageSource damageSource = new DamageSource(damageType, causingEntity, directEntity, sourcePosition);
-
-        if (sweep) damageSource.sweep();
-        if (melting) damageSource.melting();
-        if (poison) damageSource.poison();
-        if (critical) damageSource.critical();
+        DamageSource damageSource = new DamageSource(damageType, directEntity, causingEntity, sourcePosition);
+        if (knownCause != null) damageSource = damageSource.knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.valueOf(knownCause));
+        if (critical) damageSource = damageSource.critical();
+        if (scissors) damageSource = damageSource.scissors();
+        if (stonecutter) damageSource = damageSource.stonecutter();
 
         return damageSource;
     }

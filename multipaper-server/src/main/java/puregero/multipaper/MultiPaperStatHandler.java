@@ -1,6 +1,6 @@
 package puregero.multipaper;
 
-import com.destroystokyo.paper.util.pooled.PooledObjects;
+import puregero.multipaper.util.PooledObjects;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.entity.player.Player;
 import puregero.multipaper.externalserverprotocol.PlayerStatsIncreasePacket;

@@ -2,7 +2,7 @@ package puregero.multipaper.config;
 
 import io.papermc.paper.configuration.ConfigurationLoaders;
 import io.papermc.paper.configuration.ConfigurationPart;
-import io.papermc.paper.configuration.InnerClassFieldDiscoverer;
+import io.papermc.paper.configuration.mapping.InnerClassFieldDiscoverer;
 import io.papermc.paper.configuration.constraint.Constraint;
 import io.papermc.paper.configuration.constraint.Constraints;
 import org.spongepowered.configurate.BasicConfigurationNode;
@@ -86,7 +86,7 @@ public class MultiPaperConfigurationLoader {
         return ObjectMapper.factoryBuilder()
                 .addConstraint(Constraint.class, new Constraint.Factory())
                 .addConstraint(Constraints.Min.class, Number.class, new Constraints.Min.Factory())
-                .addDiscoverer(new InnerClassFieldDiscoverer(Collections.emptyMap()));
+                .addDiscoverer(InnerClassFieldDiscoverer.globalConfig(java.util.List.of()));
     }
 
     private static UnaryOperator<ConfigurationOptions> applyObjectMapperFactory(final ObjectMapper.Factory factory) {

@@ -9,13 +9,15 @@
          this.ticksActive = ticksActive;
          this.raidOmenLevel = raidOmenLevel;
          this.groupsSpawned = groupsSpawned;
-@@ -276,13 +_,32 @@
+@@ -276,13 +_,35 @@
          this.active = false;
          this.raidEvent.removeAllPlayers();
          this.status = Raid.RaidStatus.STOPPED;
 -    }
 +        puregero.multipaper.externalserverprotocol.RaidUpdatePacket.broadcastUpdate(this); // MultiPaper
 +    }
++
++    public net.minecraft.server.level.@org.jspecify.annotations.Nullable ServerLevel multiPaperLevel; // MultiPaper - raids no longer know their level, remember it for syncing
 +
 +    // MultiPaper start - update this raid with the state from another server
 +    public void multiPaperCopyFrom(Raid other) {
@@ -36,6 +38,7 @@
 +    // MultiPaper end
  
      public void tick(ServerLevel level) {
++        this.multiPaperLevel = level; // MultiPaper
          if (!this.isStopped()) {
              if (this.status == Raid.RaidStatus.ONGOING) {
                  boolean flag = this.active;
