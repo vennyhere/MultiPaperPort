@@ -209,8 +209,15 @@ public class MultiPaper {
         ));
     }
     
+    /**
+     * Set by the MinecraftServer constructor. Checking MinecraftServer.getServer() directly from a netty thread before
+     * the server has bootstrapped would initialise MinecraftServer's static fields (GameRules -> BuiltInRegistries)
+     * too early and break the server start.
+     */
+    public static volatile @org.jspecify.annotations.Nullable MinecraftServer minecraftServer;
+
     public static void runSync(Runnable runnable) {
-        if (MinecraftServer.getServer() == null) {
+        if (minecraftServer == null) {
             // Wait a bit for the server to start up
             CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS).execute(() -> runSync(runnable));
             return;

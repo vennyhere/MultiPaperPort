@@ -116,7 +116,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
         lastPingReceived = System.currentTimeMillis();
 
-        if (MinecraftServer.getServer() != null) {
+        if (MultiPaper.minecraftServer != null) {
             for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
                 level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolders().forEach(chunkHolder -> {
                     chunkHolder.externalSubscribers.clear();
@@ -224,7 +224,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
     @Override
     public void handle(ServerStartedMessage message) {
-        if (MinecraftServer.getServer() == null) {
+        if (MultiPaper.minecraftServer == null) {
             return;
         }
 

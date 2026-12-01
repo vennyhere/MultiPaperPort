@@ -8,6 +8,14 @@
      public boolean isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked
      private final Set<String> pluginsBlockingSleep = new java.util.HashSet<>(); // Paper - API to allow/disallow tick sleeping
      public static final long SERVER_INIT = System.nanoTime(); // Paper - Lag compensation
+@@ -505,6 +_,7 @@
+     ) {
+         super("Server");
+         SERVER = this; // Paper - better singleton
++        puregero.multipaper.MultiPaper.minecraftServer = this; // MultiPaper - lets netty threads check for the server without initialising MinecraftServer before Bootstrap
+         this.registries = worldStem.registries();
+         this.worldData = worldStem.worldData();
+         if (false && !this.registries.compositeAccess().lookupOrThrow(Registries.LEVEL_STEM).containsKey(LevelStem.OVERWORLD)) { // CraftBukkit - initialised later
 @@ -1016,6 +_,41 @@
              this.cancelRecordingMetrics();
          }
