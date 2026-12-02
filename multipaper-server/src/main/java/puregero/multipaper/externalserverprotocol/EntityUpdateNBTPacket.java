@@ -105,6 +105,11 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
             });
         } else if (entity instanceof ServerPlayer player) {
             new Exception("Tried to update the nbt of player " + player.getScoreboardName() + " to " + tag).printStackTrace();
+        } else if ((entity instanceof net.minecraft.world.entity.item.ItemEntity || entity instanceof net.minecraft.world.entity.ExperienceOrb)
+                && MultiPaper.isChunkLocal(level, entity.blockPosition())) {
+            // We own this entity, so our copy is the latest one. This update was on its way while other items may have
+            // already been merged into it, loading it would undo that and lose them.
+            return entity;
         } else {
             puregero.multipaper.util.EntityNbt.load(entity, tag);
             if (entity.moonrise$getTrackedEntity() != null) {
