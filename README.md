@@ -5,7 +5,7 @@
 **MultiPaper is in public beta.** Most features work for most players most of
 the time, however things can occasionally break.
 
-1.20.1 [Purpur](https://github.com/PurpurMC/Purpur) fork that enables a server admin
+1.21.11 [Purpur](https://github.com/PurpurMC/Purpur) fork that enables a server admin
 to scale a single world across multiple servers. Multiple MultiPaper servers run
 the same world and use a MultiPaper-Master to coordinate with each other and
 store server data. While the MultiPaper-Master is usually run as a standalone
@@ -91,6 +91,8 @@ simulation range on your server, it's shown as white. Chunks not loaded on your
 server are shown as grey.
 
 ## Setting up MultiPaper
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step by step instructions, running servers in different regions and known limitations.
+
   * Download MultiPaper and MultiPaper-Master from
     [multipaper.io](https://multipaper.io/download.html)
   * Place your worlds inside the directory being used for MultiPaper-Master
@@ -134,7 +136,7 @@ light-weight as possible. When using the proxy, you will need to set
 This proxy is only available when running a standalone MultiPaper-Master
 installation and can be started by specifying a port for it to listen on:
 
-`java -jar multipaper-master.jar <port> [proxy port]`
+`java -jar multipaper-master.jar <[address:]port> [[address:]proxy port]`
 
 For example, to run the MultiPaper-Master on port 35353 and the proxy on port
 25565, you'd run:
@@ -181,7 +183,7 @@ repositories {
 }
 
 dependencies {
-  compile "com.github.puregero:multipaper-api:1.20.1-R0.1-SNAPSHOT"
+  compile "com.github.puregero:multipaper-api:1.21.11-R0.1-SNAPSHOT"
 }
 ```
 
@@ -198,7 +200,7 @@ Or in your pom.xml:
     <dependency>
         <groupId>com.github.puregero</groupId>
         <artifactId>multipaper-api</artifactId>
-        <version>1.20.1-R0.1-SNAPSHOT</version>
+        <version>1.21.11-R0.1-SNAPSHOT</version>
     </dependency>
 </dependencies>
 ```
@@ -210,8 +212,8 @@ Requirements:
 - You need `jdk` 17+ installed to compile (and `jre` 17+ to run)
 
 Build instructions:
-1. Patch paper with: `./gradlew applyPatches`
-2. Build the multipaper jars with: `./gradlew shadowjar createReobfPaperclipJar`
+1. Apply the patches with: `./gradlew applyAllPatches`
+2. Build the Master with `./gradlew :multipaper-master:shadowJar` and the server with `./gradlew createMojmapPaperclipJar`
 3. Get the multipaper jar from `build/libs`
 4. Get the multipaper-master jar from `MultiPaper-Master/build/libs`
 

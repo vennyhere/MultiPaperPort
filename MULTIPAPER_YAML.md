@@ -20,12 +20,6 @@ Whether to let players join this server using the Master's built-in proxy.
 
 ## optimizations
 
-`disable-safety-redstone-chunk-lock`  
-When executing a redstone contraption that is run across multiple servers,
-MultiPaper syncs these servers together such that the redstone contraption can
-run without getting out of sync. Disabling this can prevent lag spikes caused
-by this system, but can also mess up cross-server redstone.
-
 `dont-save-just-for-lighting-updates`  
 When loading chunks, lighting updates are frequently applied to them even if
 the chunks are pre-generated, causing unnecessary savings of the chunks.

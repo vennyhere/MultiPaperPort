@@ -14,8 +14,10 @@ last = None
 for t, s, k, who, rest in ev:
     new = rest.split(' -> ')[1]
     n = 0 if new == 'gone' else int(new.split()[0])
-    if k == 'P' or (k == 'I' and s == own):
+    if k == 'P' or (k in 'IC' and s == own):
         val[(k, who, s if k == 'P' else '')] = n
+    if k in 'PX' and (k == 'P' or s == own):
+        m = re.search(r'cursor(\d+)', new); val[('cur', who, s)] = int(m.group(1)) if m else 0
     tot = sum(val.values())
     if a <= t <= b:
         print(t - a, 'S' + s, k, who[-12:], rest, '| total', tot)

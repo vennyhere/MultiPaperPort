@@ -161,6 +161,8 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
                 .addListener(future -> {
                     if (future.isSuccess()) {
                         onSent.run();
+                    } else if (future.cause() instanceof java.nio.channels.ClosedChannelException) {
+                        LOGGER.debug("The connection to an external server was closed during the handshake");
                     } else if (future.cause() != null) {
                         future.cause().printStackTrace();
                     }

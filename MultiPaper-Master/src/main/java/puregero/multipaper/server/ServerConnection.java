@@ -164,6 +164,16 @@ public class ServerConnection extends MasterBoundMessageHandler {
     }
 
     @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        if (cause instanceof java.io.IOException) {
+            System.out.println("Connection to " + ctx.channel().remoteAddress() + " (" + name + ") failed: " + cause.getMessage());
+        } else {
+            cause.printStackTrace();
+        }
+        ctx.close();
+    }
+
+    @Override
     public void channelInactive(ChannelHandlerContext ctx) {
         EntitiesSubscriptionManager.unsubscribeAll(this);
         ChunkSubscriptionManager.unsubscribeAndUnlockAll(this);
