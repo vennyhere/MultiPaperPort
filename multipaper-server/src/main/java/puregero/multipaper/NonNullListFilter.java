@@ -40,6 +40,21 @@ public class NonNullListFilter<E extends ItemStack> extends NonNullList<E> imple
         return filter;
     }
 
+    /**
+     * The items in this list are what the other servers have as well
+     */
+    public void markSynced() {
+        isDirty = false;
+        Arrays.fill(dirty, false);
+        for (int i = 0; i < size(); i++) {
+            E item = get(i);
+            if (!item.isEmpty()) {
+                item.dirty = false;
+            }
+            lastItems.set(i, item.copy());
+        }
+    }
+
     @Override
     public boolean markDirty() {
         if (MultiPaperInventoryHandler.markDirty(this)) {

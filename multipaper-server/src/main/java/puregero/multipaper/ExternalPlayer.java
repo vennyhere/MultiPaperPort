@@ -52,6 +52,8 @@ public class ExternalPlayer extends ServerPlayer {
         try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(this.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
             this.load(net.minecraft.world.level.storage.TagValueInput.create(reporter, server.registryAccess(), saveData));
         }
+        // Otherwise our first change to an item would be sent as a new item, duplicating what the player already had
+        MultiPaperInventoryHandler.getComponents(this).forEach(NonNullListFilter::markSynced);
         MultiPaperInventoryHandler.updatingInventory = false;
         MultiPaperEnderChestHandler.broadcastChanges = true;
 
