@@ -87,6 +87,7 @@ public class SetPoiPacket extends ExternalServerPacket {
                         }
                         if (record != null) {
                             record.setFreeTickets(freeTickets);
+                            poiManager.setDirty(SectionPos.asLong(pos)); // Whether this is a village depends on it
                         }
                     }, () -> {
                         poiManager.remove(this.pos);

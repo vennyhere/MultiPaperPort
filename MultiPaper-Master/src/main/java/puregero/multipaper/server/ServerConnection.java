@@ -27,6 +27,7 @@ public class ServerConnection extends MasterBoundMessageHandler {
     private int port = -1;
     private String host;
     private UUID uuid;
+    private volatile boolean replaced = false;
 
     /**
      * This connection map may include dead servers! Check if a server is alive
@@ -121,6 +122,10 @@ public class ServerConnection extends MasterBoundMessageHandler {
                 System.out.println("  If this is expected, add -Dallow.multiple.connections to your command line");
                 System.out.println("# -------------------------------------------------------------------------- #");
             }
+
+            if (oldConnectionWithSameName != null && oldConnectionWithSameName.uuid.equals(uuid) && connections.contains(oldConnectionWithSameName)) {
+                takeOver(oldConnectionWithSameName);
+            }
         }
 
         System.out.println("Connection from " + getAddress() + " (" + name + ")");
@@ -128,8 +133,32 @@ public class ServerConnection extends MasterBoundMessageHandler {
         send(new SetSecretMessage(MultiPaperServer.SECRET));
     }
 
+    /**
+     * The same server has reconnected, but we haven't noticed yet that its old connection is gone
+     */
+    private void takeOver(ServerConnection oldConnection) {
+        oldConnection.replaced = true;
+        connections.remove(oldConnection);
+        ChunkSubscriptionManager.transfer(oldConnection, this);
+        EntitiesSubscriptionManager.transfer(oldConnection, this);
+        host = oldConnection.host;
+        port = oldConnection.port;
+        tps = oldConnection.tps;
+        oldConnection.channel.close();
+    }
+
+    @Override
+    public void handle(ReconnectedMessage message) {
+        ChunkSubscriptionManager.releaseUnconfirmed(this);
+        EntitiesSubscriptionManager.releaseUnconfirmed(this);
+    }
+
     @Override
     public boolean onMessage(MasterBoundMessage message) {
+        if (replaced) {
+            return true; // The server sends everything that matters again on its new connection
+        }
+
         lastPing = System.currentTimeMillis();
         return false;
     }

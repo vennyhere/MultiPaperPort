@@ -23,11 +23,11 @@ public class ProxyServer extends Thread {
     private Selector[] workerSelectors;
     private int workerSelectorsIndex = 0;
 
-    public static void openServer(int port) {
+    public static void openServer(String address, int port) {
         try {
             ServerSocketChannel serverChannel = ServerSocketChannel.open();
             serverChannel.configureBlocking(false);
-            serverChannel.socket().bind(new InetSocketAddress("0.0.0.0", port));
+            serverChannel.socket().bind(new InetSocketAddress(address, port));
 
             System.out.println("[ProxyServer] Listening on " + serverChannel.getLocalAddress());
 

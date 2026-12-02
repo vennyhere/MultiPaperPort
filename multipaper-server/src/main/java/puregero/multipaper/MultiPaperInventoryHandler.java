@@ -147,7 +147,9 @@ public class MultiPaperInventoryHandler {
 
                 if (MultiPaper.isRealPlayer(player) && replacingItem != null && !ItemStack.matches(replacingItem, currentItem)) {
                     // The expected item doesn't match, a merge is required
-                    item.dirty = true; component.isDirty = true; // Resend the item afterwards to sync the other servers
+                    // Whatever the merge changes has to be sent to the other servers, including this slot as they don't have the same item in it
+                    updatingInventory = false;
+                    component.markDirty(slot);
                     if (isSameItemSameTagIgnoringDurability(replacingItem, item)) {
                         if (replacingItem.getCount() != item.getCount()) {
                             int countDiff = item.getCount() - replacingItem.getCount();

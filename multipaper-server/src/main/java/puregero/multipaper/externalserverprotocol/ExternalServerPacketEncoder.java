@@ -5,18 +5,34 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToByteEncoder;
 import net.minecraft.network.FriendlyByteBuf;
 
-public class ExternalServerPacketEncoder extends MessageToByteEncoder<ExternalServerPacket> {
+/**
+ * Encodes SequencedPackets, and the control packets that manage the connection itself.
+ */
+public class ExternalServerPacketEncoder extends MessageToByteEncoder<Object> {
     @Override
-    protected void encode(ChannelHandlerContext ctx, ExternalServerPacket msg, ByteBuf out) throws Exception {
-        try {
-            int packetId = ExternalServerPacketSerializer.getPacketId(msg);
+    public boolean acceptOutboundMessage(Object msg) {
+        return msg instanceof SequencedPacket || msg instanceof ExternalServerPacket;
+    }
 
-            FriendlyByteBuf byteBuf = new FriendlyByteBuf(out);
-            byteBuf.writeVarInt(packetId);
-            msg.write(byteBuf);
-        } catch (Exception e) {
-            e.printStackTrace();
-            throw e;
+    @Override
+    protected void encode(ChannelHandlerContext ctx, Object msg, ByteBuf out) {
+        if (msg instanceof SequencedPacket sequencedPacket) {
+            out.writeBytes(sequencedPacket.getBytes());
+        } else {
+            encode((ExternalServerPacket) msg, out);
         }
+    }
+
+    public static void encode(ExternalServerPacket packet, ByteBuf out) {
+        FriendlyByteBuf byteBuf = new FriendlyByteBuf(out);
+        byteBuf.writeVarInt(ExternalServerPacketSerializer.getPacketId(packet));
+        packet.write(byteBuf);
+    }
+
+    /**
+     * Packets that manage the connection itself, these aren't counted nor sent again after a reconnect
+     */
+    public static boolean isControl(ExternalServerPacket packet) {
+        return packet instanceof HelloPacket || packet instanceof SetCompressionPacket || packet instanceof LinkAckPacket || packet instanceof LinkResumePacket;
     }
 }

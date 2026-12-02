@@ -190,16 +190,20 @@ public class MultiPaper {
     public static CompletableFuture<Boolean> sendPlayerConnect(UUID uuid) {
         CompletableFuture<Boolean> future = new CompletableFuture<>();
         getConnection().send(new PlayerConnectMessage(uuid), message -> {
+            if (((BooleanMessageReply) message).result) connectedPlayers.add(uuid);
             future.complete(((BooleanMessageReply) message).result);
         });
         return future;
     }
+
+    static final Set<UUID> connectedPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static void sendPlayerDisconnect(ServerPlayer player) {
         sendPlayerDisconnect(player.getUUID());
     }
 
     public static void sendPlayerDisconnect(UUID uuid) {
+        connectedPlayers.remove(uuid);
         getConnection().send(new PlayerDisconnectMessage(uuid));
     }
 

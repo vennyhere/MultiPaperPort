@@ -9,7 +9,7 @@
 +            if (part.equals(puregero.multipaper.MultiPaper.getConnection().secret)) {
 +                this.server.getConnection().pending.remove(this.connection);
 +                this.server.getConnection().getConnections().remove(this.connection);
-+                new puregero.multipaper.ExternalServerConnection(this.connection.channel);
++                puregero.multipaper.ExternalServerConnection.accept(this.connection.channel, packet.hostName());
 +                return;
 +            }
 +        }

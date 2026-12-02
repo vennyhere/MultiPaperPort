@@ -32,21 +32,24 @@ public class HelloPacket extends ExternalServerPacket {
     private final String bungeecordName;
     private final long nanoTime;
     private final int supportedCompressionFlags;
+    private final String sessionId;
 
-    public HelloPacket(String bungeecordName, int supportedCompressionFlags) {
-        this(bungeecordName, System.nanoTime(), supportedCompressionFlags);
+    public HelloPacket(String bungeecordName, int supportedCompressionFlags, String sessionId) {
+        this(bungeecordName, System.nanoTime(), supportedCompressionFlags, sessionId);
     }
 
-    public HelloPacket(String bungeecordName, long nanoTime, int supportedCompressionFlags) {
+    public HelloPacket(String bungeecordName, long nanoTime, int supportedCompressionFlags, String sessionId) {
         this.bungeecordName = bungeecordName;
         this.nanoTime = nanoTime;
         this.supportedCompressionFlags = supportedCompressionFlags;
+        this.sessionId = sessionId;
     }
 
     public HelloPacket(FriendlyByteBuf in) {
         bungeecordName = in.readUtf();
         nanoTime = in.readLong();
         supportedCompressionFlags = in.readVarInt();
+        sessionId = in.readUtf();
     }
 
     @Override
@@ -54,22 +57,27 @@ public class HelloPacket extends ExternalServerPacket {
         out.writeUtf(bungeecordName);
         out.writeLong(nanoTime);
         out.writeVarInt(supportedCompressionFlags);
+        out.writeUtf(sessionId);
     }
 
     @Override
     public void handle(ExternalServerConnection connection) {
         connection.externalServer = MultiPaper.getConnection().getOrCreateServer(bungeecordName);
+        connection.setSession(sessionId, supportedCompressionFlags);
 
         ExternalServerConnection previousConnection = connection.externalServer.getConnection();
         if (previousConnection == null || previousConnection.nanoTime < nanoTime) {
             LOGGER.info("Connected to external server " + bungeecordName);
-            initCompression(connection);
+            if (previousConnection != null && previousConnection != connection) {
+                previousConnection.terminate(); // The other server has restarted
+            }
+            initCompression(connection, supportedCompressionFlags, () -> connection.onConnect.complete(null));
             connection.externalServer.setConnection(connection);
             onConnect(connection);
         } else if (previousConnection.nanoTime == nanoTime) {
             // How lucky do you have to be for nano time to be the same?
             LOGGER.info("A new connection to external server " + bungeecordName + " had the same nano time as a previous connection, resending with a new nano time...");
-            HelloPacket helloPacket = new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, connection.getSupportedCompressionFlags());
+            HelloPacket helloPacket = new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, connection.getSupportedCompressionFlags(), sessionId);
             if (helloPacket.nanoTime == nanoTime) {
                 // Oh, nano time is broken, that's why
                 throw new RuntimeException("System.nanoTime() does not work. (Returned " + helloPacket.nanoTime + ")");
@@ -80,11 +88,11 @@ public class HelloPacket extends ExternalServerPacket {
         }
     }
 
-    private void initCompression(ExternalServerConnection connection) {
+    public static void initCompression(ExternalServerConnection connection, int supportedCompressionFlags, Runnable onReady) {
         int compressionType = 0;
         ChannelOutboundHandlerAdapter compressionHandler = null;
 
-        if (MultiPaperConfiguration.get().peerConnection.compressionThreshold > 0 && !(connection.getChannel().remoteAddress() instanceof InetSocketAddress address && address.getAddress().isLoopbackAddress())) {
+        if (MultiPaperConfiguration.get().peerConnection.compressionThreshold > 0 && (Boolean.getBoolean("compressLoopbackConnections") || !(connection.getChannel().remoteAddress() instanceof InetSocketAddress address && address.getAddress().isLoopbackAddress()))) {
             if ((supportedCompressionFlags & SetCompressionPacket.ZSTD_COMPRESSION) == SetCompressionPacket.ZSTD_COMPRESSION && Zstd.isAvailable()) {
                 compressionType = SetCompressionPacket.ZSTD_COMPRESSION;
                 compressionHandler = SetCompressionPacket.createZstdCompressionEncoder();
@@ -107,17 +115,17 @@ public class HelloPacket extends ExternalServerPacket {
                         .addFirst("prepender", new MessageLengthEncoder());
 
                 // Wait for the other side to initiate the compression
-                CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> connection.onConnect.complete(null));
+                CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(onReady);
             });
         } else {
-            connection.onConnect.complete(null);
+            onReady.run();
         }
     }
 
     private void onConnect(ExternalServerConnection connection) {
         if (connection.nanoTime != nanoTime) {
             connection.nanoTime = nanoTime;
-            connection.send(new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, nanoTime, connection.getSupportedCompressionFlags()));
+            connection.sendControl(new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, nanoTime, connection.getSupportedCompressionFlags(), sessionId));
         }
 
         MultiPaper.runSync(() -> {

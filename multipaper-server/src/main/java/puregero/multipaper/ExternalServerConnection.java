@@ -35,7 +35,32 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
 
     private static final Logger LOGGER = LogManager.getLogger(ExternalServerConnection.class.getSimpleName());
 
-    private Channel channel;
+    private static final long LINK_TIMEOUT_MS = 20_000;
+    private static final long RESUME_TIMEOUT_MS = 60_000;
+    private static final int MAX_UNCONFIRMED_PACKETS = 1_000_000;
+    private static final String RESUME_PREFIX = "resume=";
+    private static final Map<String, ExternalServerConnection> SESSIONS = new ConcurrentHashMap<>();
+
+    private volatile Channel channel;
+
+    // The connection outlives its channel: if the link between the servers is interrupted, packets are kept until a new
+    // channel has been opened, and the packets that got lost are sent again. To the rest of the server it's just lag.
+    private String sessionId;
+    private int peerCompressionFlags;
+    private @org.jspecify.annotations.Nullable String host; // Only known to the server that opened the connection, it's the one that reopens it
+    private int port;
+    private final Object sendLock = new Object();
+    private final ArrayDeque<SequencedPacket> unconfirmed = new ArrayDeque<>(); // Written to the channel, but not yet confirmed by the other server
+    private final ArrayDeque<SequencedPacket> waiting = new ArrayDeque<>(); // Waiting for the channel to become available
+    private long confirmedPackets = 0; // Number of packets removed from unconfirmed
+    private boolean linkUp = false;
+    private final Object receiveLock = new Object();
+    private long receivedPackets = 0;
+    private long lastAck = 0;
+    private volatile boolean terminated = false;
+    private volatile long linkLostAt = 0;
+    private java.util.concurrent.ScheduledFuture<?> keepAliveTask;
+    private final java.util.concurrent.atomic.AtomicBoolean resumeScheduled = new java.util.concurrent.atomic.AtomicBoolean();
     public long nanoTime = 0;
     public ExternalServer externalServer = null;
     public final CompletableFuture<Void> onConnect = new CompletableFuture<>();
@@ -47,15 +72,49 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     public long lastPacketReceived = 0;
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> entitiesCallbacks = new ConcurrentHashMap<>();
 
-    public ExternalServerConnection() {
-
+    public ExternalServerConnection(String host, int port) {
+        this();
+        this.host = host;
+        this.port = port;
     }
 
-    public ExternalServerConnection(Channel channel) {
-        this.channel = channel;
-        setupPipeline();
-        nanoTime = System.nanoTime();
-        this.channel.writeAndFlush(new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, nanoTime, getSupportedCompressionFlags()));
+    private ExternalServerConnection() {
+        onConnect.thenRun(() -> {
+            linkUp();
+            keepAliveTask = MessageBootstrap.getEventLoopGroup().scheduleAtFixedRate(this::keepAlive, 1, 1, TimeUnit.SECONDS);
+        });
+    }
+
+    /**
+     * Another server has connected to us
+     */
+    public static void accept(Channel channel, String hostName) {
+        for (String part : hostName.split("\00")) {
+            if (part.startsWith(RESUME_PREFIX)) {
+                ExternalServerConnection connection = SESSIONS.get(part.substring(RESUME_PREFIX.length()));
+                if (connection != null && !connection.terminated) {
+                    connection.resumeOn(channel);
+                } else {
+                    ExternalServerConnection unknown = new ExternalServerConnection();
+                    unknown.terminated = true;
+                    unknown.channel = channel;
+                    unknown.setupPipeline().thenRun(() -> channel.writeAndFlush(new LinkResumePacket(-1)).addListener(ChannelFutureListener.CLOSE));
+                }
+                return;
+            }
+        }
+
+        ExternalServerConnection connection = new ExternalServerConnection();
+        connection.channel = channel;
+        connection.nanoTime = System.nanoTime();
+        String sessionId = UUID.randomUUID().toString();
+        connection.setupPipeline().thenRun(() -> connection.sendControl(new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, connection.nanoTime, connection.getSupportedCompressionFlags(), sessionId)));
+    }
+
+    public void setSession(String sessionId, int peerCompressionFlags) {
+        this.sessionId = sessionId;
+        this.peerCompressionFlags = peerCompressionFlags;
+        SESSIONS.put(sessionId, this);
     }
 
     public int getSupportedCompressionFlags() {
@@ -72,10 +131,14 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     }
 
     public void sendMinecraftHandshake(String address, String secret, int port) {
+        sendMinecraftHandshake(channel, address, secret, port, this::setupPipeline);
+    }
+
+    private static void sendMinecraftHandshake(Channel channel, String address, String secret, int port, Runnable onSent) {
         // MultiPaper start - Add support for Proxy Protocol
         if (io.papermc.paper.configuration.GlobalConfiguration.get() == null) {
             // Paper config hasn't been loaded yet, try again 100ms later
-            CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> sendMinecraftHandshake(address, secret, port));
+            CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS).execute(() -> sendMinecraftHandshake(channel, address, secret, port, onSent));
             return;
         }
 
@@ -97,7 +160,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         channel.writeAndFlush(handshake)
                 .addListener(future -> {
                     if (future.isSuccess()) {
-                        setupPipeline();
+                        onSent.run();
                     } else if (future.cause() != null) {
                         future.cause().printStackTrace();
                     }
@@ -106,7 +169,10 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         }); // MultiPaper - Add support for Proxy Protocol
     }
 
-    public void setupPipeline() {
+    private CompletableFuture<Void> setupPipeline() {
+        final Channel channel = this.channel;
+        final CompletableFuture<Void> ready = new CompletableFuture<>();
+
         // Let's yeet minecraft's networking out of here
         while (channel.pipeline().last() != null) {
             channel.pipeline().removeLast();
@@ -117,7 +183,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
 
         com.velocitypowered.natives.compression.VelocityCompressor compressor = com.velocitypowered.natives.util.Natives.compress.get().create(-1);
         channel.pipeline()
-                .addLast("packetsplitter", new MessageLengthDecoder())
+                .addLast("packetsplitter", new PeerLengthDecoder())
                 .addLast("decoder", new ExternalServerPacketDecoder())
                 .addLast("packetprepender", new MessageLengthEncoder())
                 .addLast("encoder", new ExternalServerPacketEncoder())
@@ -133,11 +199,15 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
                 final io.netty.channel.EventLoop originalEventLoop = channel.eventLoop();
                 channel.deregister().addListener((ChannelFutureListener) future -> {
                     MessageBootstrap.getEventLoopGroup().register(future.channel()).addListener((ChannelFutureListener) registered -> {
-                        if (!registered.isSuccess()) {
+                        if (registered.isSuccess()) {
+                            ready.complete(null);
+                        } else {
                             // Netty 4.2 refuses to move a channel between incompatible IO handlers; stay on Minecraft's event loop
                             LOGGER.warn("Could not move the connection with {} to MultiPaper's event loop, staying on Minecraft's: {}", registered.channel().remoteAddress(), String.valueOf(registered.cause()));
                             originalEventLoop.register(registered.channel()).addListener((ChannelFutureListener) reRegistered -> {
-                                if (!reRegistered.isSuccess()) {
+                                if (reRegistered.isSuccess()) {
+                                    ready.complete(null);
+                                } else {
                                     LOGGER.error("Could not re-register the connection with " + reRegistered.channel().remoteAddress(), reRegistered.cause());
                                     reRegistered.channel().close();
                                 }
@@ -147,19 +217,13 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
                 });
             } else {
                 LOGGER.info("Using Minecraft's event loop");
+                ready.complete(null);
             }
+        } else {
+            ready.complete(null);
         }
 
-        // And when this closes
-        channel.closeFuture().addListener(future -> {
-            if (future.isDone()) {
-                for (ServerPlayer player : DedicatedServer.getServer().getPlayerList().players) {
-                    if (player instanceof ExternalPlayer && ((ExternalPlayer) player).externalServerConnection == this) {
-                        MultiPaper.runSync(() -> player.connection.disconnect(net.minecraft.network.chat.Component.literal("External server disconnected"), io.papermc.paper.connection.DisconnectionReason.UNKNOWN));
-                    }
-                }
-            }
-        });
+        return ready;
     }
 
     public Channel getChannel() {
@@ -167,28 +231,281 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     }
 
     @Override
-    public void close() throws IOException {
-        channel.close();
+    public void close() {
+        terminate();
     }
 
+    /**
+     * Whether packets sent to this connection will arrive. This stays true during a short network interruption.
+     */
     public boolean isOpen() {
-        return channel.isOpen();
+        return !terminated && channel != null && (channel.isOpen() || linkLostAt != 0);
     }
 
     public void send(ExternalServerPacket packet) {
-        if (!channel.isOpen()) {
-            new IOException("Channel is closed for " + externalServer.getName()).printStackTrace();
-        } else {
-            onConnect.thenRun(() -> {
-                if (channel.eventLoop().inEventLoop()) {
-                    lastPacketSent = System.currentTimeMillis();
-                    channel.writeAndFlush(packet);
-                } else {
-                    lastPacketSent = System.currentTimeMillis();
-                    channel.eventLoop().execute(() -> channel.writeAndFlush(packet));
-                }
-            });
+        synchronized (sendLock) {
+            if (terminated) {
+                return; // The players and chunks of the other server are being cleaned up
+            }
+
+            SequencedPacket sequencedPacket = new SequencedPacket(packet);
+            if (linkUp) {
+                unconfirmed.add(sequencedPacket);
+                write(sequencedPacket, true);
+            } else {
+                waiting.add(sequencedPacket);
+            }
+
+            if (unconfirmed.size() + waiting.size() > MAX_UNCONFIRMED_PACKETS) {
+                LOGGER.error("Too many packets are waiting to be sent to " + externalServer.getName() + ", closing the connection");
+                CompletableFuture.runAsync(this::terminate);
+            }
         }
+    }
+
+    public void sendControl(ExternalServerPacket packet) {
+        synchronized (sendLock) {
+            write(packet, true);
+        }
+    }
+
+    // Always go through the event loop's queue, so that packets are written in the order they were added to unconfirmed
+    private void write(Object packet, boolean flush) {
+        final Channel channel = this.channel;
+        lastPacketSent = System.currentTimeMillis();
+        channel.eventLoop().execute(() -> {
+            if (flush) {
+                channel.writeAndFlush(packet);
+            } else {
+                channel.write(packet);
+            }
+        });
+    }
+
+    private void linkUp() {
+        synchronized (sendLock) {
+            if (terminated) return;
+            linkUp = true;
+            linkLostAt = 0;
+            for (SequencedPacket packet : waiting) {
+                unconfirmed.add(packet);
+                write(packet, false);
+            }
+            waiting.clear();
+            channel.eventLoop().execute(channel::flush);
+        }
+    }
+
+    public void receive(Channel from, ExternalServerPacket packet) {
+        synchronized (receiveLock) {
+            if (from != channel) return; // Arrived on a channel that has been replaced, it will be sent again
+
+            lastPacketReceived = System.currentTimeMillis();
+            boolean control = ExternalServerPacketEncoder.isControl(packet);
+            if (!control) {
+                receivedPackets++;
+                if (receivedPackets - lastAck >= 256) {
+                    lastAck = receivedPackets;
+                    sendControl(new LinkAckPacket(receivedPackets));
+                }
+            }
+
+            try {
+                packet.handle(this);
+            } catch (Throwable throwable) {
+                LOGGER.error("Error handling " + packet.getClass().getSimpleName() + " from " + (externalServer == null ? "an external server" : externalServer.getName()), throwable);
+            }
+        }
+    }
+
+    public void onAck(long received) {
+        synchronized (sendLock) {
+            while (confirmedPackets < received && unconfirmed.poll() != null) {
+                confirmedPackets++;
+            }
+        }
+    }
+
+    private void keepAlive() {
+        if (terminated || !linkUp) return;
+
+        // Servers pause while the master is down, and won't reply to us in the meantime
+        if (System.currentTimeMillis() - lastPacketReceived > LINK_TIMEOUT_MS && MultiPaper.getConnection().isActiveFor(LINK_TIMEOUT_MS)) {
+            LOGGER.warn("Haven't received anything from " + externalServer.getName() + " for " + LINK_TIMEOUT_MS / 1000 + " seconds, reconnecting...");
+            channel.close();
+            return;
+        }
+
+        synchronized (receiveLock) {
+            lastAck = receivedPackets;
+            sendControl(new LinkAckPacket(receivedPackets));
+        }
+    }
+
+    public void onChannelClosed(Channel closedChannel) {
+        synchronized (sendLock) {
+            if (terminated || closedChannel != channel) return;
+            linkUp = false;
+
+            if (!onConnect.isDone() || externalServer.getConnection() != this || isStopping()) {
+                terminate();
+                return;
+            }
+
+            if (linkLostAt == 0) {
+                LOGGER.warn("Lost the connection to external server " + externalServer.getName() + ", trying to resume it...");
+                linkLostAt = System.currentTimeMillis();
+            }
+        }
+
+        scheduleResume();
+    }
+
+    private static boolean isStopping() {
+        return MultiPaper.minecraftServer == null || MultiPaper.minecraftServer.hasStopped() || !MultiPaper.minecraftServer.isRunning();
+    }
+
+    private void scheduleResume() {
+        if (!resumeScheduled.compareAndSet(false, true)) return;
+
+        CompletableFuture.delayedExecutor(500, TimeUnit.MILLISECONDS).execute(() -> {
+            resumeScheduled.set(false);
+            final long lostAt = linkLostAt;
+            if (terminated || linkUp || lostAt == 0) return;
+
+            long lostFor = System.currentTimeMillis() - lostAt;
+            // The master tells us every second which servers are alive, unless we've lost the master as well
+            boolean peerIsDead = lostFor > 6000 && !externalServer.isAlive() && MultiPaper.getConnection().isActiveFor(10_000);
+            if (lostFor > RESUME_TIMEOUT_MS || peerIsDead || isStopping()) {
+                terminate();
+            } else if (host != null && !channel.isOpen()) {
+                tryToResume();
+            } else {
+                if (channel.isOpen() && System.currentTimeMillis() - lastPacketReceived > LINK_TIMEOUT_MS) {
+                    channel.close(); // It never replied, try again
+                }
+                scheduleResume(); // The other server will reconnect to us, or we're waiting for its reply
+            }
+        });
+    }
+
+    private void tryToResume() {
+        io.netty.bootstrap.Bootstrap bootstrap = new io.netty.bootstrap.Bootstrap();
+        bootstrap.option(io.netty.channel.ChannelOption.SO_KEEPALIVE, true);
+        bootstrap.option(io.netty.channel.ChannelOption.CONNECT_TIMEOUT_MILLIS, 5000);
+        bootstrap.group(MessageBootstrap.getEventLoopGroup());
+        bootstrap.channel(channel.getClass().asSubclass(Channel.class));
+        bootstrap.handler(new ChannelInitializer<SocketChannel>() {
+            @Override
+            protected void initChannel(SocketChannel channel) {
+            }
+        });
+        bootstrap.connect(host, port).addListener((ChannelFutureListener) future -> {
+            if (future.isSuccess()) {
+                sendMinecraftHandshake(future.channel(), host + "\00" + RESUME_PREFIX + sessionId, MultiPaper.getConnection().secret, port, () -> resumeOn(future.channel()));
+                scheduleResume();
+            } else if (future.cause() instanceof java.net.ConnectException && !(future.cause() instanceof io.netty.channel.ConnectTimeoutException)) {
+                terminate(); // Nothing is listening on its port, the other server isn't running any more
+            } else {
+                scheduleResume();
+            }
+        });
+    }
+
+    private void resumeOn(Channel newChannel) {
+        final Channel oldChannel;
+        synchronized (receiveLock) {
+            synchronized (sendLock) {
+                if (terminated) {
+                    newChannel.close();
+                    return;
+                }
+                oldChannel = channel;
+                linkUp = false;
+                if (linkLostAt == 0) linkLostAt = System.currentTimeMillis(); // The other server noticed it before we did
+                channel = newChannel;
+                lastPacketReceived = System.currentTimeMillis();
+            }
+        }
+        oldChannel.close();
+        setupPipeline().thenRun(() -> {
+            if (host == null) { // Like with the HelloPacket, the server that accepted the connection goes first, as it has to replace Minecraft's networking before it can receive anything
+                sendResume();
+            }
+        });
+    }
+
+    private void sendResume() {
+        synchronized (receiveLock) {
+            lastAck = receivedPackets;
+            sendControl(new LinkResumePacket(receivedPackets));
+        }
+    }
+
+    public void onResume(long receivedByPeer) {
+        if (receivedByPeer < 0) {
+            terminate(); // The other server has given up on this connection
+            return;
+        }
+
+        if (host != null) {
+            sendResume();
+        }
+
+        HelloPacket.initCompression(this, peerCompressionFlags, () -> {
+            synchronized (sendLock) {
+                onAck(receivedByPeer);
+                LOGGER.info("Resumed the connection to external server " + externalServer.getName() + " after " + (System.currentTimeMillis() - linkLostAt) + "ms, sending " + (unconfirmed.size() + waiting.size()) + " missed packets");
+                for (SequencedPacket packet : unconfirmed) {
+                    write(packet, false);
+                }
+                linkUp();
+            }
+        });
+    }
+
+    /**
+     * This server is stopping, tell the other servers that they don't have to wait for us to come back
+     */
+    public static void closeAll() {
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+        for (ExternalServerConnection connection : List.copyOf(SESSIONS.values())) {
+            synchronized (connection.sendLock) {
+                if (!connection.linkUp) continue;
+                CompletableFuture<Void> future = new CompletableFuture<>();
+                futures.add(future);
+                final Channel channel = connection.channel;
+                channel.eventLoop().execute(() -> channel.writeAndFlush(new LinkResumePacket(-1)).addListener(written -> future.complete(null)));
+            }
+        }
+        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).completeOnTimeout(null, 2, TimeUnit.SECONDS).join();
+    }
+
+    /**
+     * Give up on this connection and remove the other server's players
+     */
+    public void terminate() {
+        synchronized (sendLock) {
+            if (terminated) return;
+            terminated = true;
+            linkUp = false;
+            unconfirmed.clear();
+            waiting.clear();
+        }
+
+        nanoTime = 0;
+        if (sessionId != null) SESSIONS.remove(sessionId, this);
+        if (keepAliveTask != null) keepAliveTask.cancel(false);
+        if (channel != null) channel.close();
+        if (externalServer != null) LOGGER.info("External server " + externalServer.getName() + " has disconnected");
+
+        MultiPaper.runSync(() -> {
+            for (ServerPlayer player : List.copyOf(DedicatedServer.getServer().getPlayerList().players)) {
+                if (player instanceof ExternalPlayer externalPlayer && externalPlayer.externalServerConnection == this) {
+                    player.connection.disconnect(net.minecraft.network.chat.Component.literal("External server disconnected"), io.papermc.paper.connection.DisconnectionReason.UNKNOWN);
+                }
+            }
+        });
     }
 
     public void tick() {

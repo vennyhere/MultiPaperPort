@@ -18,7 +18,7 @@ public class RequestFilesToSyncHandler {
         for (int i = 0; i < filesToSync.length; i ++) {
             File file = files.get(i);
             filesToSync[i] = new FilesToSyncMessage.FileToSync(
-                file.getPath().replace("synced-server-files/", "").replace("synced-server-files\\", ""),
+                file.getPath().replace(File.separatorChar, '/').replace("synced-server-files/", ""),
                 file.lastModified()
             );
         }

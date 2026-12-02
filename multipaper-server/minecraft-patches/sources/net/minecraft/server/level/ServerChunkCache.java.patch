@@ -23,9 +23,60 @@
              if (tickingChunk != null) {
                  chunkHolder.broadcastChanges(tickingChunk);
              }
-@@ -601,6 +_,7 @@
+@@ -531,13 +_,16 @@
+         profiler.push("naturalSpawnCount");
+         int naturalSpawnChunkCount = this.distanceManager.getNaturalSpawnChunkCount();
+         // Paper start - Optional per player mob spawns
+-        NaturalSpawner.SpawnState spawnState;
++        // MultiPaper start - Only count the mobs when we're actually going to spawn some
++        boolean flag = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty() && this.shouldSpawnCreaturesThisTick(); // CraftBukkit
++        NaturalSpawner.SpawnState spawnState = this.lastSpawnState;
++        // MultiPaper end
+         if ((this.spawnFriendlies || this.spawnEnemies) && this.level.paperConfig().entities.spawning.perPlayerMobSpawns) { // don't count mobs when animals and monsters are disabled
+             // re-set mob counts
+             for (ServerPlayer player : this.level.players) {
+                 // Paper start - per player mob spawning backoff
+                 for (int ii = 0; ii < ServerPlayer.MOBCATEGORY_TOTAL_ENUMS; ii++) {
+-                    player.mobCounts[ii] = 0;
++                    if (flag) player.mobCounts[ii] = 0; // MultiPaper - they're counted again below
+ 
+                     int newBackoff = player.mobBackoffCounts[ii] - 1; // TODO make configurable bleed // TODO use nonlinear algorithm?
+                     if (newBackoff < 0) {
+@@ -547,13 +_,13 @@
+                 }
+                 // Paper end - per player mob spawning backoff
+             }
+-            spawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, null, true);
+-        } else {
++            if (flag) spawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, null, true); // MultiPaper
++        } else if (flag) { // MultiPaper
+             spawnState = NaturalSpawner.createState(naturalSpawnChunkCount, this.level.getAllEntities(), this::getFullChunk, !this.level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(this.chunkMap) : null, false);
+         }
+         // Paper end - Optional per player mob spawns
+         this.lastSpawnState = spawnState;
+-        boolean flag = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty(); // CraftBukkit
++        // boolean flag = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty(); // CraftBukkit // MultiPaper - moved up
+         int i = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+         List<MobCategory> filteredSpawningCategories;
+         if (flag && (this.spawnEnemies || this.spawnFriendlies)) { // Paper
+@@ -600,7 +_,22 @@
+         profiler.pop();
      }
  
++    // MultiPaper start
++    private boolean shouldSpawnCreaturesThisTick() {
++        final long gameTime = this.level.getGameTime();
++
++        for (long ticksPerSpawnCategory : this.level.ticksPerSpawnCategory.values()) {
++            if (ticksPerSpawnCategory != 0L && gameTime % ticksPerSpawnCategory == 0L) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++    // MultiPaper end
++
      private void tickSpawningChunk(LevelChunk chunk, long timeInhabited, List<MobCategory> spawnCategories, NaturalSpawner.SpawnState spawnState) {
 +        if (!puregero.multipaper.MultiPaper.isChunkLocal(chunk)) return; // MultiPaper - Don't tick this chunk if we don't own it
          ChunkPos pos = chunk.getPos();

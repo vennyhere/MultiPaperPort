@@ -26,13 +26,28 @@ public class SetCompressionPacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        connection.getChannel().pipeline()
+        final io.netty.channel.Channel channel = connection.getChannel();
+
+        // Everything after this packet is compressed, including bytes that arrived together with it and are already past
+        // the place where the decompresser is added. Send those through the whole pipeline again.
+        final io.netty.buffer.ByteBuf remaining = channel.pipeline().get(PeerLengthDecoder.class).takeRemaining();
+
+        channel.pipeline()
                 .addFirst("decompresser", switch (compressionType) {
                     case ZLIB_COMPRESSION -> createZlibCompressionDecoder();
                     case ZSTD_COMPRESSION -> createZstdCompressionDecoder();
                     default -> throw new IllegalArgumentException("Unknown compression type of " + compressionType);
                 })
                 .addFirst("splitter", new MessageLengthDecoder());
+
+        if (remaining != null) {
+            channel.config().setAutoRead(false); // Nothing else may be read before the remaining bytes have been handled
+            channel.eventLoop().execute(() -> {
+                channel.pipeline().fireChannelRead(remaining);
+                channel.pipeline().fireChannelReadComplete();
+                channel.config().setAutoRead(true);
+            });
+        }
     }
 
     public static ZlibCompressionDecoder createZlibCompressionDecoder() {

@@ -61,7 +61,10 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     private final String myName;
     private final MessageBootstrap<ServerBoundMessage, MasterBoundMessage> bootstrap;
     private SocketChannel channel;
-    private boolean channelActive = false;
+    private volatile boolean channelActive = false;
+    private volatile long activeSince = 0;
+    private final Object activationLock = new Object();
+    private final java.util.ArrayDeque<MasterBoundMessage> sendWhenActive = new java.util.ArrayDeque<>(); // Guarded by activationLock
     private long lastPingReceived;
     private final Set<MasterBoundMessage> unhandledRequests = ConcurrentHashMap.newKeySet();
     private final Map<String, ExternalServer> serversMap = new ConcurrentHashMap<>();
@@ -104,6 +107,12 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     public void channelActive(ChannelHandlerContext ctx) {
         channel = (SocketChannel) ctx.channel();
         LOGGER.info("Connected to " + channel.remoteAddress());
+        synchronized (activationLock) {
+            onConnected();
+        }
+    }
+
+    private void onConnected() {
         channel.write(new HelloMessage(myName, thisServersUuid));
 
         if (port >= 0) {
@@ -132,7 +141,18 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             }
         }
 
+        for (java.util.UUID player : MultiPaper.connectedPlayers) {
+            channel.write(setCallback(new PlayerConnectMessage(player), reply -> {})); // The master has forgotten about them
+        }
+
+        channel.write(new ReconnectedMessage());
+
+        for (MasterBoundMessage message; (message = sendWhenActive.poll()) != null; ) {
+            channel.write(message);
+        }
+
         channelActive = true;
+        activeSince = System.currentTimeMillis();
         channel.flush();
     }
 
@@ -140,7 +160,31 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     public void channelInactive(ChannelHandlerContext ctx) {
         channelActive = false;
         LOGGER.info("Lost connection to " + ((SocketChannel) ctx.channel()).remoteAddress());
-        connect();
+        if (System.currentTimeMillis() - activeSince < 1000) {
+            // The connection gets closed right after it's opened (there's a proxy in between), don't retry in a tight loop
+            CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(this::connect);
+        } else {
+            connect();
+        }
+    }
+
+    /**
+     * Whether we've been connected to the master for at least the specified number of milliseconds
+     */
+    public boolean isActiveFor(long milliseconds) {
+        return channelActive && System.currentTimeMillis() - activeSince >= milliseconds;
+    }
+
+    /**
+     * Network threads must never wait for the master: the connection that they'd wait for is opened by those same threads
+     */
+    private static boolean isNetworkThread() {
+        for (io.netty.util.concurrent.EventExecutor executor : MessageBootstrap.getEventLoopGroup()) {
+            if (executor.inEventLoop()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void waitForActiveChannel() {
@@ -170,17 +214,37 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     }
 
     public void send(MasterBoundMessage message) {
+        if (!channelActive && isNetworkThread()) {
+            synchronized (activationLock) {
+                if (!channelActive) {
+                    sendWhenActive.add(message);
+                    return;
+                }
+            }
+        }
+
         waitForActiveChannel();
         channel.writeAndFlush(message);
     }
 
     public void send(MasterBoundMessage message, Consumer<ServerBoundMessage> callback) {
-        waitForActiveChannel();
-        unhandledRequests.add(message);
-        send(setCallback(message, reply -> {
+        MasterBoundMessage request = setCallback(message, reply -> {
             unhandledRequests.remove(message);
             callback.accept(reply);
-        }));
+        });
+
+        if (!channelActive && isNetworkThread()) {
+            synchronized (activationLock) {
+                if (!channelActive) {
+                    unhandledRequests.add(message); // These are sent as soon as we're connected
+                    return;
+                }
+            }
+        }
+
+        waitForActiveChannel();
+        unhandledRequests.add(message);
+        send(request);
     }
 
     public <T extends ServerBoundMessage> CompletableFuture<T> sendAndAwaitReply(MasterBoundMessage message, Class<T> expectedClass) {
@@ -230,7 +294,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
         LOGGER.info("Connecting to external server " + message.host + ":" + message.port + "...");
 
-        ExternalServerConnection externalServerConnection = new ExternalServerConnection();
+        ExternalServerConnection externalServerConnection = new ExternalServerConnection(message.host, message.port);
 
         Bootstrap bootstrap = new Bootstrap();
         bootstrap.option(ChannelOption.SO_KEEPALIVE, true);

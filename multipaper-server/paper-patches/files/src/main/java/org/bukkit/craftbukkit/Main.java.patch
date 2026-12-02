@@ -1,9 +1,16 @@
 --- a/src/main/java/org/bukkit/craftbukkit/Main.java
 +++ b/src/main/java/org/bukkit/craftbukkit/Main.java
-@@ -139,6 +_,14 @@
+@@ -133,11 +_,19 @@
+                         .defaultsTo(new File[] {})
+                         .describedAs("Jar file");
+ 
+-                this.acceptsAll(asList("add-plugin-dir", "add-extra-plugin-dir"), "Specify paths to extra plugin directories to be loaded in addition to the plugins folder. This argument can be specified multiple times, once for each extra plugin dir path.")
++                this.acceptsAll(asList("add-plugin-dir", "add-extra-plugin-dir", "add-plugin-directory", "add-extra-plugin-jars"), "Specify paths to extra plugin directories to be loaded in addition to the plugins folder. This argument can be specified multiple times, once for each extra plugin dir path.")
+                         .withRequiredArg()
+                         .ofType(File.class)
                          .defaultsTo(new File[] {})
                          .describedAs("Plugin directory");
- 
++
 +                // MultiPaper start
 +                this.acceptsAll(asList("multipaper", "multipaper-settings"), "File for multipaper settings")
 +                    .withRequiredArg()
@@ -11,7 +18,6 @@
 +                    .defaultsTo(new File("multipaper.yml"))
 +                    .describedAs("Yml file");
 +                // MultiPaper end
-+
+ 
                  // Purpur start - Purpur config files
                  this.acceptsAll(asList("purpur", "purpur-settings"), "File for purpur settings")
-                     .withRequiredArg()

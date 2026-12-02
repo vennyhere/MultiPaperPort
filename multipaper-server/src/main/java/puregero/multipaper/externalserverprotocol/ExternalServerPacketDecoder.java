@@ -19,9 +19,10 @@ public class ExternalServerPacketDecoder extends ByteToMessageDecoder {
                 Function<FriendlyByteBuf, ExternalServerPacket> deserializer = ExternalServerPacketSerializer.getDeserializer(packetId);
                 list.add(deserializer.apply(friendlyByteBuf));
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             e.printStackTrace();
-            throw e;
+            byteBuf.skipBytes(byteBuf.readableBytes());
+            list.add(new SkippedPacket()); // The other server counted this packet, so we have to count it as well
         }
     }
 }

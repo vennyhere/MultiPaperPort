@@ -80,7 +80,7 @@ public class MultiPaperFileSyncer extends Thread {
         try {
             byte[] data = Files.readAllBytes(file.toPath());
 
-            return MultiPaper.getConnection().sendAndAwaitReply(new UploadFileMessage(immediatelySyncToOtherServers, file.getPath(), file.lastModified(), data), BooleanMessageReply.class).thenAccept(message -> {
+            return MultiPaper.getConnection().sendAndAwaitReply(new UploadFileMessage(immediatelySyncToOtherServers, getPathWithoutDotSlash(file), file.lastModified(), data), BooleanMessageReply.class).thenAccept(message -> {
                 if (MultiPaperConfiguration.get().syncSettings.files.logFileSyncs) {
                     LOGGER.info("Uploaded " + file.getPath() + " (" + (data.length + 1023) / 1024 + "KB)");
                 }
@@ -131,33 +131,33 @@ public class MultiPaperFileSyncer extends Thread {
         boolean immediatelySyncToOtherServers = false;
 
         for (String toSync : MultiPaperConfiguration.get().syncSettings.files.filesToSyncInRealTime) {
-            if (file.getPath().startsWith(toSync)) {
+            if (getPathWithoutDotSlash(file).startsWith(toSync)) {
                 shouldWrite = true;
                 immediatelySyncToOtherServers = true;
             }
         }
 
         for (String toSync : MultiPaperConfiguration.get().syncSettings.files.filesToSyncOnStartup) {
-            if (file.getPath().startsWith(toSync)) {
+            if (getPathWithoutDotSlash(file).startsWith(toSync)) {
                 shouldWrite = true;
             }
         }
 
         for (String toNotSync : MultiPaperConfiguration.get().syncSettings.files.filesToNotSync) {
-            if (file.getPath().startsWith(toNotSync)) {
+            if (getPathWithoutDotSlash(file).startsWith(toNotSync)) {
                 shouldWrite = false;
             }
         }
 
         if (shouldWrite) {
             synchronized (MultiPaperFileSyncer.pathsBeingModified) {
-                if (MultiPaperFileSyncer.pathsBeingModified.remove(file.getPath())) {
+                if (MultiPaperFileSyncer.pathsBeingModified.remove(getPathWithoutDotSlash(file))) {
                     return;
                 }
             }
 
             for (String toNotSync : MultiPaperConfiguration.get().syncSettings.files.filesToOnlyUploadOnServerStop) {
-                if (file.getPath().startsWith(toNotSync)) {
+                if (getPathWithoutDotSlash(file).startsWith(toNotSync)) {
                     writeOnServerStop.add(file);
                     return;
                 }
@@ -219,15 +219,18 @@ public class MultiPaperFileSyncer extends Thread {
     }
 
     private static String getPathWithoutDotSlash(File file) {
-        if (file.getPath().startsWith("./")) {
-            return file.getPath().substring(2);
+        // The config and the master use forward slashes, also on Windows
+        String path = file.getPath().replace(File.separatorChar, '/');
+
+        if (path.startsWith("./")) {
+            return path.substring(2);
         }
 
-        if (file.getPath().equals(".")) {
+        if (path.equals(".")) {
             return "";
         }
 
-        return file.getPath();
+        return path;
     }
 
     private static CompletableFuture<Void> uploadFiles(FilesToSyncMessage.FileToSync[] fileInfos) {
@@ -236,13 +239,13 @@ public class MultiPaperFileSyncer extends Thread {
 
         for (FilesToSyncMessage.FileToSync fileInfo : fileInfos) {
             File file = new File(fileInfo.getPath());
-            paths.add(file.getPath());
+            paths.add(getPathWithoutDotSlash(file));
             if (!file.isFile() || Math.abs(fileInfo.getLastModified() - file.lastModified()) > 2000) {
                 if (file.getParentFile() != null) {
                     file.getParentFile().mkdirs();
                 }
                 future = CompletableFuture.allOf(future, MultiPaper.getConnection()
-                        .sendAndAwaitReply(new DownloadFileMessage(file.getPath()), FileContentMessage.class)
+                        .sendAndAwaitReply(new DownloadFileMessage(getPathWithoutDotSlash(file)), FileContentMessage.class)
                         .thenCompose(message -> {
                             CompletableFuture<Void> fileDownloadedFuture = new CompletableFuture<>();
                             try {

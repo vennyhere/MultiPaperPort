@@ -11,7 +11,6 @@ import java.net.SocketException;
 public class ExternalServerPacketHandler extends SimpleChannelInboundHandler<ExternalServerPacket> {
     private static final Logger LOGGER = LogManager.getLogger(ExternalServerPacketHandler.class.getSimpleName());
     private final ExternalServerConnection connection;
-    private boolean disconnectedWithException = false;
 
     public ExternalServerPacketHandler(ExternalServerConnection connection) {
         this.connection = connection;
@@ -19,29 +18,23 @@ public class ExternalServerPacketHandler extends SimpleChannelInboundHandler<Ext
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, ExternalServerPacket msg) {
-        connection.lastPacketReceived = System.currentTimeMillis();
-        msg.handle(connection);
+        connection.receive(ctx.channel(), msg);
     }
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable throwable) {
-        if (ctx.channel().isOpen()) {
-            if (throwable instanceof SocketException) {
-                disconnectedWithException = true;
-                if (connection.externalServer != null) {
-                    LOGGER.info("External server " + connection.externalServer.getName() + " has disconnected: " + throwable.getMessage());
-                }
-            } else {
-                throwable.printStackTrace();
+        if (throwable instanceof SocketException || throwable instanceof java.io.IOException) {
+            if (connection.externalServer != null) {
+                LOGGER.info("Connection to external server " + connection.externalServer.getName() + " failed: " + throwable.getMessage());
             }
+            ctx.close();
+        } else {
+            LOGGER.error("Error in the connection to " + (connection.externalServer == null ? "an external server" : connection.externalServer.getName()), throwable);
         }
     }
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
-        connection.nanoTime = 0;
-        if (!disconnectedWithException && connection.externalServer != null) {
-            LOGGER.info("External server " + connection.externalServer.getName() + " has disconnected");
-        }
+        connection.onChannelClosed(ctx.channel());
     }
 }

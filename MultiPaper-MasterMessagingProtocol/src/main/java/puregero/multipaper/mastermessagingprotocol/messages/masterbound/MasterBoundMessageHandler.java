@@ -50,6 +50,7 @@ public abstract class MasterBoundMessageHandler extends MessageHandler<MasterBou
     public abstract void handle(RequestFilesToSyncMessage message);
 
     public abstract void handle(SetPortMessage message);
+    public abstract void handle(ReconnectedMessage message);
 
     public abstract void handle(StartMessage message);
 

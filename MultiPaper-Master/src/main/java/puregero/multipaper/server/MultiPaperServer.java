@@ -37,7 +37,7 @@ public class MultiPaperServer extends MessageBootstrap<MasterBoundMessage, Serve
             try {
                 port = Integer.parseInt(args[0]);
             } catch (NumberFormatException e) {
-                System.err.println("Usage: java -jar MultiPaperServer.jar <[address:]port> [proxy port]");
+                System.err.println("Usage: java -jar MultiPaperServer.jar <[address:]port> [[address:]proxy port]");
                 System.exit(1);
             }
         }
@@ -45,9 +45,14 @@ public class MultiPaperServer extends MessageBootstrap<MasterBoundMessage, Serve
         if (args.length > 1) {
             try {
                 setupGracefulShutdown();
-                ProxyServer.openServer(Integer.parseInt(args[1]));
+                String proxyAddress = "0.0.0.0";
+                if (args[1].contains(":")) {
+                    proxyAddress = args[1].substring(0, args[1].indexOf(':'));
+                    args[1] = args[1].substring(args[1].indexOf(':') + 1);
+                }
+                ProxyServer.openServer(proxyAddress, Integer.parseInt(args[1]));
             } catch (NumberFormatException e) {
-                System.err.println("Usage: java -jar MultiPaperServer.jar <[address:]port> [proxy port]");
+                System.err.println("Usage: java -jar MultiPaperServer.jar <[address:]port> [[address:]proxy port]");
                 System.exit(1);
             }
         }
