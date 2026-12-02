@@ -50,13 +50,16 @@ public class DeopPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            Player player = Bukkit.getPlayer(uuid);
-            if (player != null) {
-                player.setOp(false);
-            } else {
-                MinecraftServer.getServer().getPlayerList().getOps().remove(new net.minecraft.server.players.NameAndId(uuid, name));
+            try {
+                Player player = Bukkit.getPlayer(uuid);
+                if (player != null) {
+                    player.setOp(false);
+                } else {
+                    MinecraftServer.getServer().getPlayerList().getOps().remove(new net.minecraft.server.players.NameAndId(uuid, name));
+                }
+            } finally {
+                handlingPacket = false;
             }
-            handlingPacket = false;
         });
     }
 }

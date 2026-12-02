@@ -53,3 +53,11 @@
          this.attackStrengthTicker = 0;
          this.itemSwapTicker = 0;
      }
+@@ -2252,6 +_,7 @@
+     }
+ 
+     public void setIgnoreFallDamageFromCurrentImpulse(boolean ignoreFallDamageFromCurrentImpulse) {
++        if (this instanceof puregero.multipaper.ExternalPlayer externalPlayer) puregero.multipaper.externalserverprotocol.PlayerImpulsePacket.sendImpulse(externalPlayer, ignoreFallDamageFromCurrentImpulse); // MultiPaper - the player's own server calculates the fall damage
+         this.ignoreFallDamageFromCurrentImpulse = ignoreFallDamageFromCurrentImpulse;
+         if (ignoreFallDamageFromCurrentImpulse) {
+             this.applyPostImpulseGraceTime(40);

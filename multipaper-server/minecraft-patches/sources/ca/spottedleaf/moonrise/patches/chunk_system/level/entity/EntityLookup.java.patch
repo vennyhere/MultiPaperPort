@@ -60,3 +60,27 @@
              LOGGER.warn("Could not add entity " + entity + " to its new chunk section (" + newSectionX + "," + newSectionY + "," + newSectionZ + ") as it is already contained in the section");
          }
  
+@@ -551,7 +_,7 @@
+         ((ChunkSystemEntity)entity).moonrise$setSectionY(newSectionY);
+         ((ChunkSystemEntity)entity).moonrise$setSectionZ(newSectionZ);
+ 
+-        if (old.isEmpty()) {
++        if (old != null && old.isEmpty()) { // MultiPaper - external players may come from an unloaded entity chunk
+             this.onEmptySlices(sectionX, sectionZ);
+         }
+ 
+@@ -864,6 +_,14 @@
+                 this.addChunk(chunkX, chunkZ, slices);
+             }
+         }
++        // MultiPaper start - external players don't create entity chunks, add the ones that were already standing here
++        for (final net.minecraft.world.entity.player.Player player : this.world.players()) {
++            if (player instanceof puregero.multipaper.ExternalPlayer && this.entityByUUID.get(player.getUUID()) == player
++                && ((ChunkSystemEntity)player).moonrise$getSectionX() == chunkX && ((ChunkSystemEntity)player).moonrise$getSectionZ() == chunkZ) {
++                slices.addEntity(player, ((ChunkSystemEntity)player).moonrise$getSectionY());
++            }
++        }
++        // MultiPaper end
+     }
+ 
+     public void entitySectionUnload(final int chunkX, final int chunkZ) {

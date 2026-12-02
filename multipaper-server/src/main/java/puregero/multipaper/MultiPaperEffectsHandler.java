@@ -44,11 +44,14 @@ public class MultiPaperEffectsHandler {
 
     public static void handle(Entity entity, MobEffectInstance effect, boolean remove) {
         updatingEffects = true;
-        if (remove) {
-            ((LivingEntity) entity).removeEffect(effect.getEffect());
-        } else {
-            ((LivingEntity) entity).addEffect(effect);
+        try {
+            if (remove) {
+                ((LivingEntity) entity).removeEffect(effect.getEffect());
+            } else {
+                ((LivingEntity) entity).addEffect(effect);
+            }
+        } finally {
+            updatingEffects = false;
         }
-        updatingEffects = false;
     }
 }

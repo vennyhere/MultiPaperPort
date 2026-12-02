@@ -1,0 +1,51 @@
+0005 WorldConfiguration.java: decl keepSpawnLoaded   <<  public boolean keepSpawnLoaded = false; // MultiPaper
+0009 Metrics.java: MultiPaper.getConnection   <<  metrics.addCustomChart(new Metrics.SimplePie("total_servers", () -> String.valueOf(MultiPaper.getConnection().getServersMap().values().stream().filter(ExternalServer::isA
+0012 PlayerList.java: MultiPaper.sendPlayerConnect   <<  if (!MultiPaper.sendPlayerConnect(player).join()) {
+0012 PlayerList.java: MultiPaper.sendPlayerDisconnect   <<  MultiPaper.sendPlayerDisconnect(player); // MultiPaper
+0012 ServerGamePacketListenerImpl.java: ExternalPlayer   <<  boolean shouldKick = reason != PlayerRemovePacket.EXTERNAL_DISCONNECT_COMPONENT && !(reason == PlayerRemovePacket.LOGGED_IN_FROM_ANOTHER_LOCATION && this.player instanceo
+0013 CraftCommandMap.java: decl setDefaultCommands   <<  private void setDefaultCommands() {
+0016 LevelChunk.java: MultiPaper.unlockChunk   <<  if (chunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(chunkHolder, chunkHolder.getCurrentChunk(), chunkHolder.getEntityChunk());
+0016 LightQueue.java: decl chunkTasks   <<  public final Long2ObjectOpenHashMap<ChunkTasks> chunkTasks = new Long2ObjectOpenHashMap<>(); // MultiPaper - make public
+0016 LightQueue.java: decl getChunkFuture   <<  public CompletableFuture<Void> getChunkFuture(final ChunkPos chunkPos) {
+0016 PoiManager.java: MultiPaper.readRegionFileNBT   <<  if (true) return MultiPaper.readRegionFileNBT(world, "poi", chunkcoordintpair); // MultiPaper
+0016 PoiManager.java: MultiPaper.writeRegionFileNBT   <<  if (true) MultiPaper.writeRegionFileNBT(world, "poi", chunkcoordintpair, nbttagcompound); // MultiPaper
+0016 QueuedChangesMapLong2Object.java: decl isQueuedToRemove   <<  public boolean isQueuedToRemove(final long k) {
+0016 ServerChunkCache.java: MultiPaper.unlockChunk   <<  if (!isTicking && holder.newChunkHolder.hasExternalLockRequest) MultiPaper.unlockChunk(holder.newChunkHolder, chunk1, holder.newChunkHolder.getEntityChunk());
+0020 PlayerDataStorage.java: decl session   <<  private final LevelStorageSource.LevelStorageAccess session; // MultiPaper
+0021 WorldUUID.java: decl _getUUID   <<  public static UUID _getUUID(File baseDir) {
+0022 SavedData.java: MultiPaper.writeData   <<  MultiPaper.writeData(file.getPath(), compoundTag); // NbtIo.writeCompressed(compoundTag, file); // MultiPaper
+0024 Inventory.java: decl compartments   <<  public final List<NonNullListFilter<ItemStack>> compartments;
+0027 Mob.java: decl restoreLeashFromSave   <<  public void restoreLeashFromSave() { // MultiPaper - make public
+0027 PersistentEntitySectionManager.java: MultiPaper.broadcastPacketToExternalServers   <<  MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(existingEntity));
+0027 PersistentEntitySectionManager.java: MultiPaper.getChunkHolder   <<  NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(((EntityStorage) this.permanentStorage).level, chunkentities.getPos().x, chunkentities.getPos().z);
+0027 PersistentEntitySectionManager.java: new EntityUpdateNBTPacket   <<  MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(existingEntity));
+0027 Player.java: decl DATA_PLAYER_MAIN_HAND   <<  public static final EntityDataAccessor<Byte> DATA_PLAYER_MAIN_HAND = SynchedEntityData.defineId(Player.class, EntityDataSerializers.BYTE); // MultiPaper - make public
+0033 BlockEntity.java: decl ignoreTileUpdates   <<  public static boolean ignoreTileUpdates; // Paper // MultiPaper - set public
+0036 Horse.java: decl loadingArmor   <<  private boolean loadingArmor = false; // MultiPaper
+0038 CraftHumanEntity.java: MultiPaper.broadcastPacketToExternalServers   <<  MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
+0038 CraftHumanEntity.java: new PlayerFoodUpdatePacket   <<  MultiPaper.broadcastPacketToExternalServers((ServerPlayer) getHandle(), new PlayerFoodUpdatePacket(getHandle())); // MultiPaper
+0040 CraftWorld.java: GameRuleUpdatePacket.onGameRuleChange   <<  GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule().getName(), event.getValue()); // MultiPaper
+0040 GameRules.java: GameRuleUpdatePacket.onGameRuleChange   <<  GameRuleUpdatePacket.onGameRuleChange(event.getWorld(), event.getGameRule().getName(), event.getValue()); // MultiPaper
+0072 ServerPlayer.java: decl respawnAngle   <<  public float respawnAngle; // MultiPaper - make public
+0072 ServerPlayer.java: decl respawnDimension   <<  public ResourceKey<Level> respawnDimension; // MultiPaper - make public
+0072 ServerPlayer.java: decl respawnForced   <<  public boolean respawnForced; // MultiPaper - make public
+0072 ServerPlayer.java: decl respawnPosition   <<  public BlockPos respawnPosition; // MultiPaper - make public
+0086 PlayerList.java: MultiPaper.broadcastPacketToExternalServers   <<  if (!WhitelistTogglePacket.updatingWhitelistToggle) MultiPaper.broadcastPacketToExternalServers(new WhitelistTogglePacket(whitelistEnabled)); // MultiPaper
+0086 PlayerList.java: new WhitelistTogglePacket   <<  if (!WhitelistTogglePacket.updatingWhitelistToggle) MultiPaper.broadcastPacketToExternalServers(new WhitelistTogglePacket(whitelistEnabled)); // MultiPaper
+0091 Mob.java: MultiPaper.isChunkLocal   <<  if (!this.level().isClientSide && dropItem && MultiPaper.isChunkLocal(this.level().getChunkIfLoaded(blockPosition))) { // MultiPaper - only drop leads on the local server
+0092 RegionFileIOThread.java: .useEventBasedIo   <<  if (MultiPaperConfiguration.get().optimizations.useEventBasedIo) {
+0092 RegionFileIOThread.java: MultiPaperConfiguration.get   <<  if (MultiPaperConfiguration.get().optimizations.useEventBasedIo) {
+0092 RegionFileIOThread.java: MultiPaperIO.loadDataAsync   <<  return MultiPaperIO.loadDataAsync(world, chunkX, chunkZ, type, onComplete, intendingToBlock, priority);
+0096 ServerChunkCache.java: decl shouldSpawnCreaturesThisTick   <<  private boolean shouldSpawnCreaturesThisTick() {
+0100 WorldTimingsHandler.java: decl trackerInactive   <<  public final Timing trackerInactive; // MultiPaper
+0105 CraftServer.java: decl inTabCompletion   <<  private Thread inTabCompletion; // MultiPaper
+0108 RegionizedPlayerChunkLoader.java: decl MIN_VIEW_DISTANCE   <<  public static final int MIN_VIEW_DISTANCE = 1; // MultiPaper - minimum can actually be 1
+0111 PlayerList.java: MultiPaper.sendPlayerDisconnect   <<  MultiPaper.sendPlayerDisconnect(player);
+0125 Raid.java: decl load   <<  public void load(ServerLevel world, CompoundTag nbt) {
+0125 Raids.java: decl chunkToRaidIdMap   <<  public final Long2IntOpenHashMap chunkToRaidIdMap = new Long2IntOpenHashMap(); // MultiPaper
+0127 ServerPlayer.java: decl cachedSingleHashSet   <<  public com.destroystokyo.paper.util.misc.PooledLinkedHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> cachedSingleHashSet; // Paper // MultiPaper - make not final
+0127 ServerPlayer.java: decl cachedSingleMobDistanceMap   <<  public com.destroystokyo.paper.util.PooledHashSets.PooledObjectLinkedOpenHashSet<ServerPlayer> cachedSingleMobDistanceMap; // MultiPaper - make not final
+0135 FollowOwnerGoal.java: ExternalPlayer   <<  if (owner instanceof ExternalPlayer externalPlayer) {
+0142 PlayerList.java: decl prefillFootstepSounds   <<  private void prefillFootstepSounds() {
+0150 TagParser.java: decl depth   <<  private int depth; // Paper
+0150 TagParser.java: decl increaseDepth   <<  private void increaseDepth() {

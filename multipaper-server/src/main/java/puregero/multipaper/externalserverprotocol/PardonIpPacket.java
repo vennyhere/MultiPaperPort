@@ -37,8 +37,11 @@ public class PardonIpPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            MinecraftServer.getServer().getPlayerList().getIpBans().remove(ip);
-            handlingPacket = false;
+            try {
+                MinecraftServer.getServer().getPlayerList().getIpBans().remove(ip);
+            } finally {
+                handlingPacket = false;
+            }
         });
     }
 }

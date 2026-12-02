@@ -13,7 +13,7 @@ import puregero.multipaper.externalserverprotocol.PlayerInventoryUpdatePacket;
 
 public class MultiPaperEnderChestHandler implements ContainerListener {
 
-    private static boolean broadcastChanges = true;
+    public static boolean broadcastChanges = true;
 
     private final ServerPlayer player;
     private ItemStack[] sentItems = new ItemStack[0];
@@ -29,15 +29,17 @@ public class MultiPaperEnderChestHandler implements ContainerListener {
             sentItems = new ItemStack[container.getContainerSize()];
         }
 
-        if (isScheduled == null && broadcastChanges && net.minecraft.server.MinecraftServer.getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
-            // Wait till they join to broadcast changes
-            isScheduled = puregero.multipaper.MultiPaperScheduler.runLater(() -> {
-                isScheduled = null;
-                containerChanged(container);
-            }, 1, "MultiPaperEnderChestHandler-containerChanged");
+        // didMultiPaperJoin replaces Paper's removed didPlayerJoinEvent
+        if (!(player instanceof ExternalPlayer) && !player.didMultiPaperJoin) {
+            if (isScheduled == null && broadcastChanges && net.minecraft.server.MinecraftServer.getServer().getPlayerList().getPlayer(player.getUUID()) == player) {
+                // Wait till they join to broadcast changes
+                isScheduled = puregero.multipaper.MultiPaperScheduler.runLater(() -> {
+                    isScheduled = null;
+                    containerChanged(container);
+                }, 1, "MultiPaperEnderChestHandler-containerChanged");
+            }
             return;
         }
-
 
         isScheduled = null;
 

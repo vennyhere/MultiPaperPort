@@ -47,8 +47,11 @@ public class SpawnUpdatePacket extends ExternalServerPacket {
             World bukkitWorld = Bukkit.getWorld(world);
             if (bukkitWorld instanceof CraftWorld craftWorld) {
                 updatingSpawn = true;
-                craftWorld.getHandle().setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData.of(craftWorld.getHandle().dimension(), pos, angle, pitch));
-                updatingSpawn = false;
+                try {
+                    craftWorld.getHandle().setRespawnData(net.minecraft.world.level.storage.LevelData.RespawnData.of(craftWorld.getHandle().dimension(), pos, angle, pitch));
+                } finally {
+                    updatingSpawn = false;
+                }
             }
         });
     }

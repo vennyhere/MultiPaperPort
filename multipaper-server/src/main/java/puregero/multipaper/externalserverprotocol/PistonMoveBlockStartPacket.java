@@ -17,6 +17,10 @@ import org.bukkit.craftbukkit.CraftWorld;
 import puregero.multipaper.ExternalServerConnection;
 import puregero.multipaper.MultiPaper;
 
+import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.block.Block;
+import puregero.multipaper.ExternalServer;
+
 import java.util.UUID;
 
 public class PistonMoveBlockStartPacket extends ExternalServerPacket {
@@ -24,17 +28,28 @@ public class PistonMoveBlockStartPacket extends ExternalServerPacket {
     private static final Logger LOGGER = LogManager.getLogger(PistonMoveBlockStartPacket.class.getSimpleName());
 
     public static void startBlockMove(ServerLevel level, BlockPos from, BlockPos to, Direction pistonDir, boolean retract) {
-        startBlockMove(level, from, to, pistonDir, retract, false);
+        startBlockMove(level, from, to, pistonDir, retract, null);
     }
 
-    public static void startBlockMove(ServerLevel level, BlockPos from, BlockPos to, Direction pistonDir, boolean retract, boolean isExternal) {
+    public static void startBlockMove(ServerLevel level, BlockPos from, BlockPos to, Direction pistonDir, boolean retract, @Nullable ExternalServer sender) {
+        boolean isExternal = sender != null;
         LevelChunk fromChunk = level.getChunkIfLoaded(from);
         LevelChunk toChunk = level.getChunkIfLoaded(to);
+
+        if (isExternal && MultiPaper.isChunkExternal(fromChunk) && fromChunk.moonrise$getChunkHolder().externalOwner == sender) {
+            // The piston's server also requests ownership of the chunks, and received it while this packet was on its way.
+            // It may have already replaced the moved block with the piston head, so only we still know what was moved.
+            BlockState blockState = level.getBlockState(from);
+            if (PistonBaseBlock.isPushable(blockState, level, from, retract ? pistonDir : pistonDir.getOpposite(), true, pistonDir)) {
+                PistonMoveBlockEndPacket.finishBlockMove(level, from, to, pistonDir, retract, blockState, true);
+            }
+            return;
+        }
 
         if (MultiPaper.isChunkExternal(fromChunk) && !MultiPaper.isChunkExternal(toChunk)) {
             // Place a moving piston head in our chunk so that it can start ticking and maintain proper timing
             BlockState movingPiston = Blocks.MOVING_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, pistonDir);
-            level.setBlock(to, movingPiston, 68);
+            level.setBlock(to, movingPiston, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
             level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(to, movingPiston, Blocks.AIR.defaultBlockState(), pistonDir, retract, false));
             level.getChunkSource().blockChanged(to);
         }
@@ -43,7 +58,7 @@ public class PistonMoveBlockStartPacket extends ExternalServerPacket {
             BlockState blockState = level.getBlockState(from);
             if (PistonBaseBlock.isPushable(blockState, level, from, retract ? pistonDir : pistonDir.getOpposite(), true, pistonDir)) {
                 PistonMoveBlockEndPacket.finishBlockMove(level, from, to, pistonDir, retract, blockState, isExternal);
-                level.setBlock(from, Blocks.AIR.defaultBlockState(), 2 | 4 | 16 | 1024);
+                level.setBlock(from, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE);
                 level.getChunkSource().blockChanged(from);
             }
 
@@ -102,7 +117,7 @@ public class PistonMoveBlockStartPacket extends ExternalServerPacket {
                 return;
             }
 
-            startBlockMove(craftWorld.getHandle(), from, to, pistonDir, retract, true);
+            startBlockMove(craftWorld.getHandle(), from, to, pistonDir, retract, connection.externalServer);
         });
     }
 }

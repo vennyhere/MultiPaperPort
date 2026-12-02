@@ -60,14 +60,17 @@ public class AddDeltaMovementPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            World world = Bukkit.getWorld(this.world);
-            if (world instanceof CraftWorld craftWorld) {
-                Entity entity = craftWorld.getHandle().getEntity(entityUUID);
-                if (entity != null) {
-                    entity.addDeltaMovement(velocity);
+            try {
+                World world = Bukkit.getWorld(this.world);
+                if (world instanceof CraftWorld craftWorld) {
+                    Entity entity = craftWorld.getHandle().getEntity(entityUUID);
+                    if (entity != null) {
+                        entity.addDeltaMovement(velocity);
+                    }
                 }
+            } finally {
+                handlingPacket = false;
             }
-            handlingPacket = false;
         });
     }
 }

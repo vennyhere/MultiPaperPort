@@ -124,63 +124,65 @@ public class MultiPaperInventoryHandler {
 
     public static void updateInventory(ServerPlayer player, String name, int slot, ItemStack replacingItem, ItemStack item) {
         updatingInventory = true; // Don't let these changes mark the inventories as dirty
-        NonNullListFilter<ItemStack> component = null;
-        switch (name) {
-            case "items" -> component = player.getInventory().items;
-            case "armor" -> component = getEquipmentFilter(player).armor;
-            case "offhand" -> component = getEquipmentFilter(player).offhand;
-            case "enderchest" -> MultiPaperEnderChestHandler.updateInventory(player, slot, item);
-            default -> throw new IllegalArgumentException("Unknown inventory component of " + name);
-        }
-
-        item.dirty = false;
-
-        if (component != null) {
-            ItemStack lastItem = component.lastItems.get(slot);
-            ItemStack currentItem = component.get(slot);
-
-            if (!ItemStack.matches(lastItem, currentItem) && !MultiPaper.isRealPlayer(player)) {
-                // Our changes haven't been sent yet, send them
-                broadcastComponentChanges(player, component);
+        try {
+            NonNullListFilter<ItemStack> component = null;
+            switch (name) {
+                case "items" -> component = player.getInventory().items;
+                case "armor" -> component = getEquipmentFilter(player).armor;
+                case "offhand" -> component = getEquipmentFilter(player).offhand;
+                case "enderchest" -> MultiPaperEnderChestHandler.updateInventory(player, slot, item);
+                default -> throw new IllegalArgumentException("Unknown inventory component of " + name);
             }
 
-            if (MultiPaper.isRealPlayer(player) && replacingItem != null && !ItemStack.matches(replacingItem, currentItem)) {
-                // The expected item doesn't match, a merge is required
-                item.dirty = true; component.isDirty = true; // Resend the item afterwards to sync the other servers
-                if (isSameItemSameTagIgnoringDurability(replacingItem, item)) {
-                    if (replacingItem.getCount() != item.getCount()) {
-                        int countDiff = item.getCount() - replacingItem.getCount();
-                        if (countDiff > 0) {
-                            item.setCount(countDiff);
-                            addItem(item, player);
+            item.dirty = false;
+
+            if (component != null) {
+                ItemStack lastItem = component.lastItems.get(slot);
+                ItemStack currentItem = component.get(slot);
+
+                if (!ItemStack.matches(lastItem, currentItem) && !MultiPaper.isRealPlayer(player)) {
+                    // Our changes haven't been sent yet, send them
+                    broadcastComponentChanges(player, component);
+                }
+
+                if (MultiPaper.isRealPlayer(player) && replacingItem != null && !ItemStack.matches(replacingItem, currentItem)) {
+                    // The expected item doesn't match, a merge is required
+                    item.dirty = true; component.isDirty = true; // Resend the item afterwards to sync the other servers
+                    if (isSameItemSameTagIgnoringDurability(replacingItem, item)) {
+                        if (replacingItem.getCount() != item.getCount()) {
+                            int countDiff = item.getCount() - replacingItem.getCount();
+                            if (countDiff > 0) {
+                                item.setCount(countDiff);
+                                addItem(item, player);
+                            } else {
+                                LOGGER.warn(player.getScoreboardName() + ": An external server tried to remove " + countDiff + " items from " + replacingItem + ", but that item is now a " + currentItem + ". Searching for duped items to remove...");
+                                item.setCount(-countDiff);
+                                removeNearbyItems(player, item);
+                            }
+                        } else if (replacingItem.getDamageValue() != item.getDamageValue()) {
+                            int damageDiff = item.getDamageValue() - replacingItem.getDamageValue();
+                            if (isSameItemSameTagIgnoringDurability(currentItem, item)) {
+                                currentItem.setDamageValue(currentItem.getDamageValue() + damageDiff);
+                            }
                         } else {
-                            LOGGER.warn(player.getScoreboardName() + ": An external server tried to remove " + countDiff + " items from " + replacingItem + ", but that item is now a " + currentItem + ". Searching for duped items to remove...");
-                            item.setCount(-countDiff);
-                            removeNearbyItems(player, item);
-                        }
-                    } else if (replacingItem.getDamageValue() != item.getDamageValue()) {
-                        int damageDiff = item.getDamageValue() - replacingItem.getDamageValue();
-                        if (isSameItemSameTagIgnoringDurability(currentItem, item)) {
-                            currentItem.setDamageValue(currentItem.getDamageValue() + damageDiff);
+                            LOGGER.warn(player.getScoreboardName() + ": Trying to merge the same item same tags, but neither the count nor the durability is different. " + item + " and " + replacingItem + " and " + currentItem);
                         }
                     } else {
-                        LOGGER.warn(player.getScoreboardName() + ": Trying to merge the same item same tags, but neither the count nor the durability is different. " + item + " and " + replacingItem + " and " + currentItem);
+                        addItem(item, player);
+                        if (!replacingItem.isEmpty()) {
+                            // The item has probably duplicated, try to find one of the copies and remove it
+                            LOGGER.info(player.getScoreboardName() + ": An external server tried to replace " + replacingItem + " with a " + item + ", but that item is now a " + currentItem + ". Searching for duped items to remove...");
+                            removeNearbyItems(player, replacingItem);
+                        }
                     }
                 } else {
-                    addItem(item, player);
-                    if (!replacingItem.isEmpty()) {
-                        // The item has probably duplicated, try to find one of the copies and remove it
-                        LOGGER.info(player.getScoreboardName() + ": An external server tried to replace " + replacingItem + " with a " + item + ", but that item is now a " + currentItem + ". Searching for duped items to remove...");
-                        removeNearbyItems(player, replacingItem);
-                    }
+                    component.set(slot, item);
+                    component.lastItems.set(slot, item.copy()); // We don't need to do this if it's our player
                 }
-            } else {
-                component.set(slot, item);
-                component.lastItems.set(slot, item.copy()); // We don't need to do this if it's our player
             }
+        } finally {
+            updatingInventory = false;
         }
-
-        updatingInventory = false;
     }
 
     private static void addItem(ItemStack itemStack, ServerPlayer player) {

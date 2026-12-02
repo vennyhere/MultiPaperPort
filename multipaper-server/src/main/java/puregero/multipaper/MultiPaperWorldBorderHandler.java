@@ -60,19 +60,20 @@ public class MultiPaperWorldBorderHandler implements BorderChangeListener {
         ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
 
         updatingWorldBorder = true;
-
-        if (packet instanceof ClientboundSetBorderSizePacket setBorderSizePacket) {
-            level.getWorldBorder().setSize(setBorderSizePacket.getSize());
-        } else if (packet instanceof ClientboundSetBorderLerpSizePacket setBorderLerpSizePacket) {
-            level.getWorldBorder().lerpSizeBetween(setBorderLerpSizePacket.getOldSize(), setBorderLerpSizePacket.getNewSize(), setBorderLerpSizePacket.getLerpTime(), level.getGameTime());
-        } else if (packet instanceof ClientboundSetBorderCenterPacket setBorderCenterPacket) {
-            level.getWorldBorder().setCenter(setBorderCenterPacket.getNewCenterX(), setBorderCenterPacket.getNewCenterZ());
-        } else if (packet instanceof ClientboundSetBorderWarningDelayPacket setBorderWarningDelayPacket) {
-            level.getWorldBorder().setWarningTime(setBorderWarningDelayPacket.getWarningDelay());
-        } else if (packet instanceof ClientboundSetBorderWarningDistancePacket setBorderWarningDistancePacket) {
-            level.getWorldBorder().setWarningBlocks(setBorderWarningDistancePacket.getWarningBlocks());
+        try {
+            if (packet instanceof ClientboundSetBorderSizePacket setBorderSizePacket) {
+                level.getWorldBorder().setSize(setBorderSizePacket.getSize());
+            } else if (packet instanceof ClientboundSetBorderLerpSizePacket setBorderLerpSizePacket) {
+                level.getWorldBorder().lerpSizeBetween(setBorderLerpSizePacket.getOldSize(), setBorderLerpSizePacket.getNewSize(), setBorderLerpSizePacket.getLerpTime(), level.getGameTime());
+            } else if (packet instanceof ClientboundSetBorderCenterPacket setBorderCenterPacket) {
+                level.getWorldBorder().setCenter(setBorderCenterPacket.getNewCenterX(), setBorderCenterPacket.getNewCenterZ());
+            } else if (packet instanceof ClientboundSetBorderWarningDelayPacket setBorderWarningDelayPacket) {
+                level.getWorldBorder().setWarningTime(setBorderWarningDelayPacket.getWarningDelay());
+            } else if (packet instanceof ClientboundSetBorderWarningDistancePacket setBorderWarningDistancePacket) {
+                level.getWorldBorder().setWarningBlocks(setBorderWarningDistancePacket.getWarningBlocks());
+            }
+        } finally {
+            updatingWorldBorder = false;
         }
-
-        updatingWorldBorder = false;
     }
 }

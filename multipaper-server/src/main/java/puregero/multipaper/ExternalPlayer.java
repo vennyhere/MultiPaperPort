@@ -48,10 +48,12 @@ public class ExternalPlayer extends ServerPlayer {
         super(((CraftServer) Bukkit.getServer()).getServer(), ((CraftWorld) Bukkit.getWorld(world)).getHandle(), gameProfile, net.minecraft.server.level.ClientInformation.createDefault());
         final MinecraftServer server = MinecraftServer.getServer();
         MultiPaperInventoryHandler.updatingInventory = true;
+        MultiPaperEnderChestHandler.broadcastChanges = false;
         try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(this.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
             this.load(net.minecraft.world.level.storage.TagValueInput.create(reporter, server.registryAccess(), saveData));
         }
         MultiPaperInventoryHandler.updatingInventory = false;
+        MultiPaperEnderChestHandler.broadcastChanges = true;
 
         if (MultiPaperConfiguration.get().syncSettings.syncEntityIds) {
             setId(entityId);
@@ -138,6 +140,8 @@ public class ExternalPlayer extends ServerPlayer {
                     && !(packet instanceof ClientboundSetPlayerTeamPacket)
                     && !(packet instanceof ClientboundCommandsPacket)
                     && !(packet instanceof ClientboundSetScorePacket)
+                    && !(packet instanceof ClientboundResetScorePacket)
+                    && !(packet instanceof ClientboundTrackedWaypointPacket)
                     && !(packet instanceof ClientboundSetObjectivePacket)
                     && !(packet instanceof ClientboundSetDisplayObjectivePacket)
                     && !(packet instanceof ClientboundSetChunkCacheCenterPacket)

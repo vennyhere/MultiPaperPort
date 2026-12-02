@@ -39,12 +39,18 @@ public class PistonMoveBlockEndPacket extends ExternalServerPacket {
         LevelChunk chunk = level.getChunkIfLoaded(to);
 
         if (!MultiPaper.isChunkExternal(chunk)) {
+            if (isExternal && !MultiPaper.isChunkExternal(level, from) && level.getBlockState(from) == blockState) {
+                // We became the owner while the previous one was moving the block, so it's still in its old place here
+                level.setBlock(from, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON | Block.UPDATE_SKIP_ON_PLACE);
+                level.getChunkSource().blockChanged(from);
+            }
+
             if (level.getBlockEntity(to) instanceof PistonMovingBlockEntity pistonMovingBlockEntity && pistonMovingBlockEntity.movedState.is(Blocks.AIR)) {
                 pistonMovingBlockEntity.movedState = blockState;
             } else if (level.getBlockState(to).is(Blocks.AIR) || level.getBlockState(to).is(Blocks.PISTON_HEAD)) {
                 BlockState movingPiston = Blocks.MOVING_PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, pistonDir);
                 MultiPaperChunkHandler.blockUpdateChunk = chunk; // Don't call onRemove on the piston head
-                level.setBlock(to, movingPiston, 68);
+                level.setBlock(to, movingPiston, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
                 MultiPaperChunkHandler.blockUpdateChunk = null;
                 level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(to, movingPiston, blockState, pistonDir, retract, false));
             } else {

@@ -67,24 +67,27 @@ public class EntityPersistentDataUpdatePacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             try {
                 modifyingPersistentData = true;
-                World bukkitWorld = Bukkit.getWorld(world);
+                try {
+                    World bukkitWorld = Bukkit.getWorld(world);
 
-                if (bukkitWorld instanceof CraftWorld craftWorld) {
-                    ServerLevel level = craftWorld.getHandle();
-                    CompoundTag tag = MultiPaper.nbtFromBytes(data);
-                    Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
-                    if (entity != null) {
-                        CraftEntity craftEntity = entity.getBukkitEntity();
-                        for (Map.Entry<String, Tag> entry : tag.entrySet()) {
-                            if (Objects.equals(entry.getValue(), NULL_TAG)) {
-                                craftEntity.getPersistentDataContainer().remove(NamespacedKey.fromString(entry.getKey()));
-                            } else {
-                                craftEntity.getPersistentDataContainer().put(entry.getKey(), entry.getValue());
+                    if (bukkitWorld instanceof CraftWorld craftWorld) {
+                        ServerLevel level = craftWorld.getHandle();
+                        CompoundTag tag = MultiPaper.nbtFromBytes(data);
+                        Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+                        if (entity != null) {
+                            CraftEntity craftEntity = entity.getBukkitEntity();
+                            for (Map.Entry<String, Tag> entry : tag.entrySet()) {
+                                if (Objects.equals(entry.getValue(), NULL_TAG)) {
+                                    craftEntity.getPersistentDataContainer().remove(NamespacedKey.fromString(entry.getKey()));
+                                } else {
+                                    craftEntity.getPersistentDataContainer().put(entry.getKey(), entry.getValue());
+                                }
                             }
                         }
                     }
+                } finally {
+                    modifyingPersistentData = false;
                 }
-                modifyingPersistentData = false;
             } catch (IOException e) {
                 e.printStackTrace();
             }

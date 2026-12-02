@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/item/MaceItem.java
++++ b/net/minecraft/world/item/MaceItem.java
+@@ -98,6 +_,7 @@
+     public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+         if (canSmashAttack(attacker)) {
+             attacker.resetFallDistance();
++            if (attacker instanceof puregero.multipaper.ExternalPlayer externalPlayer) puregero.multipaper.externalserverprotocol.PlayerImpulsePacket.sendResetFallDistance(externalPlayer); // MultiPaper - the player's own server calculates the fall damage
+         }
+     }
+ 

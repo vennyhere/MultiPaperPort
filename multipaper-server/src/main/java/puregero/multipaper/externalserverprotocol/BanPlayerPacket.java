@@ -82,8 +82,11 @@ public class BanPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            MinecraftServer.getServer().getPlayerList().getBans().add(new UserBanListEntry(new net.minecraft.server.players.NameAndId(uuid, name), created, source, expires, reason));
-            handlingPacket = false;
+            try {
+                MinecraftServer.getServer().getPlayerList().getBans().add(new UserBanListEntry(new net.minecraft.server.players.NameAndId(uuid, name), created, source, expires, reason));
+            } finally {
+                handlingPacket = false;
+            }
         });
     }
 }

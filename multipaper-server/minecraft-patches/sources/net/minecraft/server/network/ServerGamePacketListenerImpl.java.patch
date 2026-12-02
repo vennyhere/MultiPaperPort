@@ -292,3 +292,11 @@
                      });
                  }
              );
+@@ -3792,6 +_,7 @@
+     }
+ 
+     public boolean hasClientLoaded() {
++        if (puregero.multipaper.MultiPaper.isExternalPlayer(this.player)) return true; // MultiPaper - their own server only forwards actions once the client has loaded
+         return !this.waitingForRespawn && this.clientLoadedTimeoutTimer <= 0;
+     }
+ 

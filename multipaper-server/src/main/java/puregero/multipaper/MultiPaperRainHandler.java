@@ -16,12 +16,15 @@ public class MultiPaperRainHandler {
 
     public static void handle(ServerLevel level, boolean raining, boolean thundering, int clearWeatherTime, int rainingTime, int thunderingTime) {
         updatingWeather = true;
-        PrimaryLevelData levelData = (PrimaryLevelData) level.getLevelData();
-        levelData.setRaining(raining);
-        levelData.setThundering(thundering);
-        levelData.setClearWeatherTime(clearWeatherTime);
-        levelData.setRainTime(rainingTime);
-        levelData.setThunderTime(thunderingTime);
-        updatingWeather = false;
+        try {
+            PrimaryLevelData levelData = (PrimaryLevelData) level.getLevelData();
+            levelData.setRaining(raining);
+            levelData.setThundering(thundering);
+            levelData.setClearWeatherTime(clearWeatherTime);
+            levelData.setRainTime(rainingTime);
+            levelData.setThunderTime(thunderingTime);
+        } finally {
+            updatingWeather = false;
+        }
     }
 }

@@ -61,13 +61,16 @@ public class OpPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            Player player = Bukkit.getPlayer(uuid);
-            if (player != null) {
-                player.setOp(true);
-            } else {
-                MinecraftServer.getServer().getPlayerList().getOps().add(new ServerOpListEntry(new net.minecraft.server.players.NameAndId(uuid, name), net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)), bypassPlayerLimit));
+            try {
+                Player player = Bukkit.getPlayer(uuid);
+                if (player != null) {
+                    player.setOp(true);
+                } else {
+                    MinecraftServer.getServer().getPlayerList().getOps().add(new ServerOpListEntry(new net.minecraft.server.players.NameAndId(uuid, name), net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(level)), bypassPlayerLimit));
+                }
+            } finally {
+                handlingPacket = false;
             }
-            handlingPacket = false;
         });
     }
 }

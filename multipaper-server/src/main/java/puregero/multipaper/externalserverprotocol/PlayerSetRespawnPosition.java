@@ -48,8 +48,11 @@ public class PlayerSetRespawnPosition extends ExternalServerPacket {
             }
 
             settingRespawnPosition = true;
-            player.setRespawnPosition(respawnConfig, false);
-            settingRespawnPosition = false;
+            try {
+                player.setRespawnPosition(respawnConfig, false);
+            } finally {
+                settingRespawnPosition = false;
+            }
         });
     }
 

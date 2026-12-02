@@ -48,8 +48,11 @@ public class RemoveWhiteListedPlayerPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            MinecraftServer.getServer().getPlayerList().getWhiteList().remove(new net.minecraft.server.players.NameAndId(uuid, name));
-            handlingPacket = false;
+            try {
+                MinecraftServer.getServer().getPlayerList().getWhiteList().remove(new net.minecraft.server.players.NameAndId(uuid, name));
+            } finally {
+                handlingPacket = false;
+            }
         });
     }
 }

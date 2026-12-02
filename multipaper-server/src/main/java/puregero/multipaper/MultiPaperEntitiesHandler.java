@@ -317,17 +317,20 @@ public class MultiPaperEntitiesHandler {
     public static void handleEntityWithDependenicesUpdate(Entity entity, Entity[] entities, Packet<?> packet) {
         if (packet instanceof ClientboundSetPassengersPacket setPassengersPacket) {
             modifyingPassengers = true;
-            for (Entity riding : entity.getPassengers()) {
-                if (!ArrayUtils.contains(entities, riding)) {
-                    riding.stopRiding();
+            try {
+                for (Entity riding : entity.getPassengers()) {
+                    if (!ArrayUtils.contains(entities, riding)) {
+                        riding.stopRiding();
+                    }
                 }
-            }
-            for (Entity passenger : entities) {
-                if (!entity.getPassengers().contains(passenger)) {
-                    passenger.startRiding(entity, true, false);
+                for (Entity passenger : entities) {
+                    if (!entity.getPassengers().contains(passenger)) {
+                        passenger.startRiding(entity, true, false);
+                    }
                 }
+            } finally {
+                modifyingPassengers = false;
             }
-            modifyingPassengers = false;
         } else if (packet instanceof ClientboundSetEntityLinkPacket setEntityLinkPacket) {
             if (entities.length == 0) {
                 ((Mob) entity).setLeashedTo(null, true);
@@ -336,8 +339,11 @@ public class MultiPaperEntitiesHandler {
             }
         } else if (packet instanceof ClientboundTakeItemEntityPacket takeItemEntityPacket) {
             takingItem = true;
-            ((LivingEntity) entities[0]).take(entity, takeItemEntityPacket.getAmount());
-            takingItem = false;
+            try {
+                ((LivingEntity) entities[0]).take(entity, takeItemEntityPacket.getAmount());
+            } finally {
+                takingItem = false;
+            }
         } else {
             LOGGER.warn("Unhandled dependencies packet " + packet);
         }

@@ -74,24 +74,27 @@ public class SetPoiPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingPacket = true;
-            World world = Bukkit.getWorld(this.world);
-            if (world instanceof CraftWorld craftWorld) {
-                PoiManager poiManager = craftWorld.getHandle().getPoiManager();
-                this.optionalKey.ifPresentOrElse(key -> {
-                    PoiSection poiSection = poiManager.getOrCreate(SectionPos.asLong(pos));
-                    PoiRecord record = poiSection.getPoiRecord(pos).orElse(null);
-                    if (record == null || !record.getPoiType().is(key)) {
-                        poiManager.add(this.pos, BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(key));
-                        record = poiSection.getPoiRecord(pos).orElse(null);
-                    }
-                    if (record != null) {
-                        record.setFreeTickets(freeTickets);
-                    }
-                }, () -> {
-                    poiManager.remove(this.pos);
-                });
+            try {
+                World world = Bukkit.getWorld(this.world);
+                if (world instanceof CraftWorld craftWorld) {
+                    PoiManager poiManager = craftWorld.getHandle().getPoiManager();
+                    this.optionalKey.ifPresentOrElse(key -> {
+                        PoiSection poiSection = poiManager.getOrCreate(SectionPos.asLong(pos));
+                        PoiRecord record = poiSection.getPoiRecord(pos).orElse(null);
+                        if (record == null || !record.getPoiType().is(key)) {
+                            poiManager.add(this.pos, BuiltInRegistries.POINT_OF_INTEREST_TYPE.getOrThrow(key));
+                            record = poiSection.getPoiRecord(pos).orElse(null);
+                        }
+                        if (record != null) {
+                            record.setFreeTickets(freeTickets);
+                        }
+                    }, () -> {
+                        poiManager.remove(this.pos);
+                    });
+                }
+            } finally {
+                handlingPacket = false;
             }
-            handlingPacket = false;
         });
     }
 

@@ -69,24 +69,25 @@ public class ScoreboardUpdatePacket extends ExternalServerPacket {
             }
 
             updating = true;
+            try {
+                ServerScoreboard scoreboard = MinecraftServer.getServer().getScoreboard();
 
-            ServerScoreboard scoreboard = MinecraftServer.getServer().getScoreboard();
-
-            if (packet instanceof ClientboundSetPlayerTeamPacket setPlayerTeamPacket) {
-                handle(scoreboard, setPlayerTeamPacket);
-            } else if (packet instanceof ClientboundSetScorePacket setScorePacket) {
-                handle(scoreboard, setScorePacket);
-            } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundResetScorePacket resetScorePacket) {
-                handle(scoreboard, resetScorePacket);
-            } else if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
-                handle(scoreboard, criteria, setObjectivePacket);
-            } else if (packet instanceof ClientboundSetDisplayObjectivePacket setDisplayObjectivePacket) {
-                handle(scoreboard, setDisplayObjectivePacket);
-            } else {
-                LOGGER.warn("Unhandled scoreboard update packet " + packet);
+                if (packet instanceof ClientboundSetPlayerTeamPacket setPlayerTeamPacket) {
+                    handle(scoreboard, setPlayerTeamPacket);
+                } else if (packet instanceof ClientboundSetScorePacket setScorePacket) {
+                    handle(scoreboard, setScorePacket);
+                } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundResetScorePacket resetScorePacket) {
+                    handle(scoreboard, resetScorePacket);
+                } else if (packet instanceof ClientboundSetObjectivePacket setObjectivePacket) {
+                    handle(scoreboard, criteria, setObjectivePacket);
+                } else if (packet instanceof ClientboundSetDisplayObjectivePacket setDisplayObjectivePacket) {
+                    handle(scoreboard, setDisplayObjectivePacket);
+                } else {
+                    LOGGER.warn("Unhandled scoreboard update packet " + packet);
+                }
+            } finally {
+                updating = false;
             }
-
-            updating = false;
         });
     }
 

@@ -31,24 +31,30 @@
              if (((ca.spottedleaf.moonrise.patches.entity_tracker.EntityTrackerTrackedEntity)tracker).moonrise$hasPlayers()
                  || ((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)entity).moonrise$getChunkStatus().isOrAfter(FullChunkStatus.ENTITY_TICKING)) {
                  tracker.serverEntity.sendChanges();
-@@ -1316,7 +_,16 @@
+@@ -1314,9 +_,22 @@
+             return this.entity.getId();
+         }
  
-         @Override
-         public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) {
-+            // MultiPaper start - Are we ticking this entity? If so, sync the update to other servers
++        // MultiPaper start - Are we ticking this entity? If so, sync the update to other servers
++        private void multiPaperSyncUpdate(Packet<? super ClientGamePacketListener> packet) {
 +            final Entity controllingPassenger = puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(this.entity);
 +            final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = puregero.multipaper.MultiPaper.getChunkHolder(this.entity);
 +            if (!puregero.multipaper.MultiPaper.isExternalPlayer(controllingPassenger)
 +                && (puregero.multipaper.MultiPaper.isRealPlayer(controllingPassenger) || puregero.multipaper.MultiPaper.isChunkLocal(newChunkHolder))) {
 +                puregero.multipaper.MultiPaperEntitiesHandler.onEntityUpdate(this.entity, packet, newChunkHolder);
 +            }
-+            // MultiPaper end
++        }
++        // MultiPaper end
++
+         @Override
+         public void sendToTrackingPlayers(Packet<? super ClientGamePacketListener> packet) {
++            this.multiPaperSyncUpdate(packet); // MultiPaper
              for (ServerPlayerConnection serverPlayerConnection : this.seenBy) {
 +                if (puregero.multipaper.MultiPaper.isExternalPlayer(serverPlayerConnection.getPlayer())) continue; // MultiPaper - only send to local players
                  serverPlayerConnection.send(packet);
              }
          }
-@@ -1324,7 +_,7 @@
+@@ -1324,14 +_,16 @@
          @Override
          public void sendToTrackingPlayersAndSelf(Packet<? super ClientGamePacketListener> packet) {
              this.sendToTrackingPlayers(packet);
@@ -57,6 +63,15 @@
                  serverPlayer.connection.send(packet);
              }
          }
+ 
+         @Override
+         public void sendToTrackingPlayersFiltered(Packet<? super ClientGamePacketListener> packet, Predicate<ServerPlayer> filter) {
++            this.multiPaperSyncUpdate(packet); // MultiPaper - used for passenger changes since 1.21.2
+             for (ServerPlayerConnection serverPlayerConnection : this.seenBy) {
++                if (puregero.multipaper.MultiPaper.isExternalPlayer(serverPlayerConnection.getPlayer())) continue; // MultiPaper - only send to local players
+                 if (filter.test(serverPlayerConnection.getPlayer())) {
+                     serverPlayerConnection.send(packet);
+                 }
 @@ -1356,7 +_,7 @@
  
          public void updatePlayer(ServerPlayer player) {

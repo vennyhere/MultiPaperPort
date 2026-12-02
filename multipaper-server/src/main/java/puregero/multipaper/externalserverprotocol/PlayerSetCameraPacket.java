@@ -40,12 +40,13 @@ public class PlayerSetCameraPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingSetCamera = true;
-
-            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
-            Entity entity = ((ServerLevel) player.level()).getEntity(uuidCamera);
-            player.setCamera(entity);
-
-            handlingSetCamera = false;
+            try {
+                ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
+                Entity entity = ((ServerLevel) player.level()).getEntity(uuidCamera);
+                player.setCamera(entity);
+            } finally {
+                handlingSetCamera = false;
+            }
         });
     }
 }

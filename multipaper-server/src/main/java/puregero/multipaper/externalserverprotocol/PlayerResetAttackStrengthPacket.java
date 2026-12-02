@@ -42,8 +42,11 @@ public class PlayerResetAttackStrengthPacket extends ExternalServerPacket {
             }
 
             settingAttackStrength = true;
-            player.resetAttackStrengthTicker();
-            settingAttackStrength = false;
+            try {
+                player.resetAttackStrengthTicker();
+            } finally {
+                settingAttackStrength = false;
+            }
         });
     }
 

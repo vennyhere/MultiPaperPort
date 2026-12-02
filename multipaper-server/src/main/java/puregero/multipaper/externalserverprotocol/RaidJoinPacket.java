@@ -49,17 +49,20 @@ public class RaidJoinPacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             handlingJoin = true;
-            World bukkitWorld = Bukkit.getWorld(world);
+            try {
+                World bukkitWorld = Bukkit.getWorld(world);
 
-            if (bukkitWorld instanceof CraftWorld craftWorld) {
-                ServerLevel level = craftWorld.getHandle();
-                Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
-                Raid raid = level.getRaids().get(raidId);
-                if (raid != null && entity instanceof Raider raider) {
-                    raid.joinRaid(level, raid.getGroupsSpawned(), raider, null, true);
+                if (bukkitWorld instanceof CraftWorld craftWorld) {
+                    ServerLevel level = craftWorld.getHandle();
+                    Entity entity = level.moonrise$getEntityLookup().getEntityIgnoringAccessible(uuid);
+                    Raid raid = level.getRaids().get(raidId);
+                    if (raid != null && entity instanceof Raider raider) {
+                        raid.joinRaid(level, raid.getGroupsSpawned(), raider, null, true);
+                    }
                 }
+            } finally {
+                handlingJoin = false;
             }
-            handlingJoin = false;
         });
     }
 }

@@ -39,8 +39,11 @@ public class GameRuleUpdatePacket extends ExternalServerPacket {
             World bukkitWorld = Bukkit.getWorld(world);
             if (bukkitWorld != null) {
                 updatingGamerules = true;
-                bukkitWorld.setGameRuleValue(name, value);
-                updatingGamerules = false;
+                try {
+                    bukkitWorld.setGameRuleValue(name, value);
+                } finally {
+                    updatingGamerules = false;
+                }
             }
         });
     }
