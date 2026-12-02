@@ -118,11 +118,9 @@ public class MultiPaperChunkHandler {
     }
 
     public static ChunkAccess blockUpdateChunk = null;
-    private static NewChunkHolder holder = null;
     public static void handleBlockUpdate(UUID world, Packet<?> packet, int depth) {
-        holder = null;
-        blockUpdateChunk = null;
-        ChunkAccess tempChunk = null;
+        final NewChunkHolder holder;
+        ChunkAccess chunk = null;
         CraftWorld bukkitWorld = ((CraftWorld) Bukkit.getWorld(world));
         ServerLevel level = bukkitWorld != null ? bukkitWorld.getHandle() : null;
         if (level == null) {
@@ -130,13 +128,17 @@ public class MultiPaperChunkHandler {
         } else if (packet instanceof ClientboundBlockUpdatePacket update) {
             holder = MultiPaper.getChunkHolder(world, update.getPos());
         } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+            NewChunkHolder[] found = new NewChunkHolder[1];
             update.runUpdates((pos, state) -> {
-                if (holder == null) holder = MultiPaper.getChunkHolder(world, pos);
+                if (found[0] == null) found[0] = MultiPaper.getChunkHolder(world, pos);
             });
+            holder = found[0];
         } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
             holder = MultiPaper.getChunkHolder(world, update.getPos());
         } else if (packet instanceof ClientboundLightUpdatePacket update) {
             holder = MultiPaper.getChunkHolder(world, update.getX(), update.getZ());
+        } else {
+            return;
         }
 
         if (holder != null && holder.hasGenerationTask()) {
@@ -149,72 +151,81 @@ public class MultiPaperChunkHandler {
             return;
         }
 
-        if (holder != null) {
-            tempChunk = holder.getCurrentChunk();
-
-            if (tempChunk instanceof ImposterProtoChunk imposterProtoChunk) {
-                tempChunk = imposterProtoChunk.getWrapped();
-            }
+        if (holder == null) {
+            return;
         }
 
-        if (holder != null) {
-            // Only send changes we make below to players, not other servers
-            holder.vanillaChunkHolder.addChangesToPlayersOnly = true;
+        chunk = holder.getCurrentChunk();
+
+        if (chunk instanceof ImposterProtoChunk imposterProtoChunk) {
+            chunk = imposterProtoChunk.getWrapped();
         }
 
-        // Set blockUpdateChunk here so that we can broadcast changes beforehand
-        blockUpdateChunk = tempChunk;
+        if (chunk == null) {
+            return;
+        }
 
-        if (holder != null && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
+        // These updates can make the server run other tasks, including other block updates
+        final ChunkAccess previousBlockUpdateChunk = blockUpdateChunk;
+        final boolean previousAddChangesToPlayersOnly = holder.vanillaChunkHolder.addChangesToPlayersOnly;
+
+        // Only send changes we make below to players, not other servers
+        holder.vanillaChunkHolder.addChangesToPlayersOnly = true;
+        blockUpdateChunk = chunk;
+
+        try {
+            handleBlockUpdate(world, level, holder, chunk, packet, depth);
+        } finally {
+            holder.vanillaChunkHolder.addChangesToPlayersOnly = previousAddChangesToPlayersOnly;
+            blockUpdateChunk = previousBlockUpdateChunk;
+        }
+    }
+
+    private static void handleBlockUpdate(UUID world, ServerLevel level, NewChunkHolder holder, ChunkAccess chunk, Packet<?> packet, int depth) {
+        if (chunk instanceof LevelChunk levelChunk && level.getChunkIfLoaded(holder.chunkX, holder.chunkZ) != null) {
             // Chunk is loaded
             if (packet instanceof ClientboundBlockUpdatePacket update) {
-                setBlock(((LevelChunk) blockUpdateChunk), update.getPos(), update.getBlockState());
+                setBlock(levelChunk, update.getPos(), update.getBlockState());
             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
                 update.runUpdates((pos, state) -> {
-                    setBlock(((LevelChunk) blockUpdateChunk), pos, state);
+                    setBlock(levelChunk, pos, state);
                 });
             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
-                BlockEntity existingBlockEntity = blockUpdateChunk.getBlockEntity(update.getPos());
+                BlockEntity existingBlockEntity = chunk.getBlockEntity(update.getPos());
                 if (existingBlockEntity != null && existingBlockEntity.minecraftKey != null && existingBlockEntity.minecraftKey.toString().equals(update.getTag().getStringOr("id", ""))) {
                     try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(existingBlockEntity.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
                         existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), update.getTag()));
                     }
                     level.getChunkSource().blockChanged(update.getPos()); // also queues the chunk for broadcasting
-                } else if (!blockUpdateChunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
+                } else if (!chunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
                     puregero.multipaper.MultiPaperScheduler.runLater(1, () -> handleBlockUpdate(world, packet, depth + 1));
                 } else {
-                    blockUpdateChunk.removeBlockEntity(update.getPos());
-                    blockUpdateChunk.setBlockEntityNbt(update.getTag());
-                    blockUpdateChunk.getBlockEntity(update.getPos());
+                    chunk.removeBlockEntity(update.getPos());
+                    chunk.setBlockEntityNbt(update.getTag());
+                    chunk.getBlockEntity(update.getPos());
                     level.getChunkSource().blockChanged(update.getPos()); // also queues the chunk for broadcasting
                 }
             }
-        } else if (blockUpdateChunk != null) {
+        } else {
             // Chunk is not loaded
             if (packet instanceof ClientboundBlockUpdatePacket update) {
-                setBlockInUnloadedChunk(blockUpdateChunk, update.getPos(), update.getBlockState());
+                setBlockInUnloadedChunk(chunk, update.getPos(), update.getBlockState());
             } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
                 update.runUpdates((pos, state) -> {
-                    setBlockInUnloadedChunk(blockUpdateChunk, pos, state);
+                    setBlockInUnloadedChunk(chunk, pos, state);
                 });
             } else if (packet instanceof ClientboundBlockEntityDataPacket update) {
-                blockUpdateChunk.removeBlockEntity(update.getPos());
-                if (blockUpdateChunk instanceof LevelChunk levelChunk && levelChunk.blockEntitiesToLoad != null) {
-                    levelChunk.blockEntitiesToLoad.add(update.getTag());
+                chunk.removeBlockEntity(update.getPos());
+                if (chunk instanceof LevelChunk unloadedChunk && unloadedChunk.blockEntitiesToLoad != null) {
+                    unloadedChunk.blockEntitiesToLoad.add(update.getTag());
                 } else {
-                    blockUpdateChunk.setBlockEntityNbt(update.getTag());
-                    blockUpdateChunk.getBlockEntity(update.getPos());
+                    chunk.setBlockEntityNbt(update.getTag());
+                    chunk.getBlockEntity(update.getPos());
                 }
             } else if (packet instanceof ClientboundLightUpdatePacket update) {
-                handleLightUpdatePacket(level, blockUpdateChunk, update);
+                handleLightUpdatePacket(level, chunk, update);
             }
         }
-
-        if (holder != null) {
-            holder.vanillaChunkHolder.addChangesToPlayersOnly = false;
-        }
-
-        blockUpdateChunk = null;
     }
 
     /**

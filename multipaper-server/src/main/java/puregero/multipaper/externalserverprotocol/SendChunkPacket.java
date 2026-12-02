@@ -9,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import org.apache.logging.log4j.LogManager;
@@ -71,7 +72,7 @@ public class SendChunkPacket extends ExternalServerPacket {
             Consumer<DataInputStream> callback = connection.chunkCallbacks.remove(new ChunkKey(world, cx, cz));
             if (callback != null) {
                 if (data.length == 0) {
-                    LOGGER.warn(connection.externalServer.getName() + " sent us an empty chunk for " + world + "," + cx + "," + cz + ", force loading it from disk");
+                    LOGGER.debug(connection.externalServer.getName() + " sent us an empty chunk for " + world + "," + cx + "," + cz + ", force loading it from disk");
                     MultiPaper.forceReadChunk(world, "region", cx, cz).thenAccept(data2 -> callback.accept(data2.length == 0 ? null : new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data2)))));
                 } else {
                     callback.accept(new DataInputStream(new ByteArrayInputStream(data)));
@@ -93,7 +94,7 @@ public class SendChunkPacket extends ExternalServerPacket {
                     LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but it is a level chunk (" + holder.getCurrentGenStatus() + ")");
                 } else {
                     LOGGER.warn("Received chunk data " + world + "," + cx + "," + cz + " (" + tag.getStringOr("Status", "") + "), but we have a " + holder.getCurrentGenStatus() + " chunk, forcing reload from disk.");
-                    forceChunkUnsafeUnload(world, cx, cz);
+                    reloadChunk(world, cx, cz, ChunkStatus.byName(tag.getStringOr("Status", "minecraft:empty")));
                 }
             }
         } catch (IOException e) {
@@ -111,26 +112,15 @@ public class SendChunkPacket extends ExternalServerPacket {
         return protoChunk instanceof ImposterProtoChunk imposterProtoChunk ? imposterProtoChunk.getWrapped() : protoChunk;
     }
 
-    public static void forceChunkUnsafeUnload(String world, int cx, int cz) {
-        MultiPaper.runSync(() -> unloadWhenUnused(world, cx, cz, null, 0));
-    }
-
-    private static void unloadWhenUnused(String world, int cx, int cz, NewChunkHolder expected, int attempt) {
-        ChunkPos pos = new ChunkPos(cx, cz);
-        CraftWorld craftWorld = ((CraftWorld) Bukkit.getWorld(world));
-        if (craftWorld == null) return;
-        ServerLevel level = craftWorld.getHandle();
-        NewChunkHolder holder = level.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(pos.longKey);
-        if (holder == null || (expected != null && holder != expected)) return;
-        if (holder.multiPaperIsUsedByGeneration()) {
-            // Neighbouring chunks are being generated using this chunk, wait for them to finish before removing it
-            if (attempt >= 600) {
-                LOGGER.warn("Gave up reloading chunk " + world + "," + cx + "," + cz + " as it is still in use by chunk generation");
-                return;
+    /**
+     * Another server has generated this chunk up to a later status than we have, so we have to continue with its version
+     */
+    public static void reloadChunk(String world, int cx, int cz, ChunkStatus newerStatus) {
+        MultiPaper.runSync(() -> {
+            NewChunkHolder holder = MultiPaper.getChunkHolder(world, cx, cz);
+            if (holder != null) {
+                holder.multiPaperReload(newerStatus);
             }
-            puregero.multipaper.MultiPaperScheduler.runLater(1, () -> unloadWhenUnused(world, cx, cz, holder, attempt + 1));
-            return;
-        }
-        level.moonrise$getChunkTaskScheduler().chunkHolderManager.unloadChunkNowNoSave(holder);
+        });
     }
 }

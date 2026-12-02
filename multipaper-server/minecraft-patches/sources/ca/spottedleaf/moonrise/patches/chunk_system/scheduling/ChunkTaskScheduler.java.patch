@@ -1,0 +1,17 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkTaskScheduler.java
+@@ -698,6 +_,14 @@
+             return null;
+         }
+ 
++        // MultiPaper start - load the newer version of another server instead of continuing with ours
++        if (chunkHolder.getCurrentGenStatus() != null && !chunkHolder.getCurrentGenStatus().isOrAfter(targetStatus)
++            && chunkHolder.multiPaperIsOutdated() && !chunkHolder.multiPaperTryDiscard()) {
++            chunkHolder.setGenerationTarget(targetStatus);
++            return null; // It's scheduled again once no other chunk is using it
++        }
++        // MultiPaper end
++
+         final Priority requestedPriority = Priority.max(
+                 minPriority, chunkHolder.getEffectivePriority(Priority.NORMAL)
+         );

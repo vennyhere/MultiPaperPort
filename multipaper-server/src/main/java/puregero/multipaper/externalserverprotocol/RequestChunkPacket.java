@@ -71,6 +71,13 @@ public class RequestChunkPacket extends ExternalServerPacket {
             return;
         }
 
+        if (newChunkHolder.getCurrentChunk() == null && connection.chunkCallbacks.containsKey(new puregero.multipaper.ChunkKey(world, cx, cz))
+                && connection.externalServer.getName().compareTo(MultiPaper.getConnection().getMe().getName()) < 0) {
+            // We're both waiting for the other server to load this chunk, one of us has to load it from the master instead
+            connection.send(new SendChunkPacket(world, cx, cz, null));
+            return;
+        }
+
         CompletableFuture<ChunkAccess> future = newChunkHolder.onCurrentChunkLoaded();
 
         CompletableFuture<ChunkAccess> futureToWaitOn = future;
@@ -84,7 +91,12 @@ public class RequestChunkPacket extends ExternalServerPacket {
             }
         }
 
+        final java.util.concurrent.atomic.AtomicBoolean timedOut = new java.util.concurrent.atomic.AtomicBoolean();
         futureToWaitOn.thenAccept(chunk -> {
+            if (timedOut.get()) {
+                return; // We've replied already
+            }
+
             if (future != newChunkHolder.onCurrentChunkLoaded()) {
                 // The future has been updated, try again
                 handle(connection);
@@ -131,10 +143,12 @@ public class RequestChunkPacket extends ExternalServerPacket {
                 MultiPaper.runSync(() -> handle(connection));
             }
         })
-        // Timeout instantly if this server is blocking our chunk loading, as this is probably also blocking their chunk loading
-        .orTimeout(15, TimeUnit.SECONDS).exceptionally(throwable -> {
+        // We may be waiting for the other server to load one of the neighbouring chunks. Nothing is lost if the other server
+        // generates the chunk itself, see MultiPaperGeneratedChunkHandler
+        .orTimeout(1, TimeUnit.SECONDS).exceptionally(throwable -> {
+            timedOut.set(true);
             if (throwable instanceof TimeoutException) {
-                LOGGER.warn("Timed out while sending chunk " + world + "," + cx + "," + cz);
+                LOGGER.debug("Timed out while sending chunk " + world + "," + cx + "," + cz);
             } else {
                 LOGGER.warn("Error while sending chunk " + world + "," + cx + "," + cz, throwable);
             }

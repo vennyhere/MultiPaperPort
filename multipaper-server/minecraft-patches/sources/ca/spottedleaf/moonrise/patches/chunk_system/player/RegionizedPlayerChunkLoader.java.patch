@@ -27,3 +27,12 @@
              return;
          }
  
+@@ -764,7 +_,7 @@
+                 final int chunkX = CoordinateUtils.getChunkX(chunkKey);
+                 final int chunkZ = CoordinateUtils.getChunkZ(chunkKey);
+                 final ChunkAccess chunk = ((ChunkSystemLevel)this.world).moonrise$getAnyChunkIfLoaded(chunkX, chunkZ);
+-                if (chunk.getPersistedStatus() != ChunkStatus.FULL) {
++                if (chunk == null || chunk.getPersistedStatus() != ChunkStatus.FULL) { // MultiPaper - the chunk is null while it's being reloaded from another server
+                     // only rate limit actual generations
+                     if ((ratedGensThisTick + 1L) > maxGensThisTick) {
+                         break;

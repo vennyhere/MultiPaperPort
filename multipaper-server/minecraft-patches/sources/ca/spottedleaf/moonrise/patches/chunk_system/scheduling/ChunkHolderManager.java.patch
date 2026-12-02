@@ -24,75 +24,7 @@
  
              boolean interrupted = false;
              while (!isCompleted.get()) {
-@@ -1141,11 +_,75 @@
-         }
-     }
- 
-+    // MultiPaper start - unload a chunk immediately without saving it (used when another server has taken ownership and sent newer data)
-+    public void unloadChunkNowNoSave(final NewChunkHolder chunkHolder) {
-+        TickThread.ensureTickThread("Cannot unload chunks off-main");
-+
-+        if (BLOCK_TICKET_UPDATES.get() == Boolean.TRUE) {
-+            throw new IllegalStateException("Cannot unload chunks recursively");
-+        }
-+        if (this.ticketLockArea.isHeldByCurrentThread(chunkHolder.chunkX, chunkHolder.chunkZ)) {
-+            throw new IllegalStateException("Cannot hold ticket update lock while calling processUnloads");
-+        }
-+        if (this.taskScheduler.schedulingLockArea.isHeldByCurrentThread(chunkHolder.chunkX, chunkHolder.chunkZ)) {
-+            throw new IllegalStateException("Cannot hold scheduling lock while calling processUnloads");
-+        }
-+
-+        NewChunkHolder.UnloadState state;
-+
-+        ReentrantAreaLock.Node ticketLock = this.ticketLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
-+        try {
-+            final ReentrantAreaLock.Node schedulingLock = this.taskScheduler.schedulingLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
-+            try {
-+                if (this.chunkHolders.get(CoordinateUtils.getChunkKey(chunkHolder.chunkX, chunkHolder.chunkZ)) != chunkHolder) {
-+                    return; // already removed
-+                }
-+                chunkHolder.removeFromUnloadQueue();
-+                state = chunkHolder.unloadStage1();
-+                if (state == null) {
-+                    // can unload immediately
-+                    this.removeChunkHolder(chunkHolder);
-+                    return;
-+                }
-+            } finally {
-+                this.taskScheduler.schedulingLockArea.unlock(schedulingLock);
-+            }
-+        } finally {
-+            this.ticketLockArea.unlock(ticketLock);
-+        }
-+
-+        final Boolean before = this.blockTicketUpdates();
-+        try {
-+            chunkHolder.unloadStage2(state, true);
-+        } finally {
-+            this.unblockTicketUpdates(before);
-+        }
-+
-+        ticketLock = this.ticketLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
-+        try {
-+            final ReentrantAreaLock.Node schedulingLock = this.taskScheduler.schedulingLockArea.lock(chunkHolder.chunkX, chunkHolder.chunkZ);
-+            try {
-+                if (chunkHolder.unloadStage3()) {
-+                    this.removeChunkHolder(chunkHolder);
-+                } else {
-+                    // add cooldown so the next unload check is not immediately next tick
-+                    this.addTicketAtLevel(UNLOAD_COOLDOWN, CoordinateUtils.getChunkKey(chunkHolder.chunkX, chunkHolder.chunkZ), MAX_TICKET_LEVEL, null, false);
-+                }
-+            } finally {
-+                this.taskScheduler.schedulingLockArea.unlock(schedulingLock);
-+            }
-+        } finally {
-+            this.ticketLockArea.unlock(ticketLock);
-+        }
-+    }
-+    // MultiPaper end
-+
-     private void removeChunkHolder(final NewChunkHolder holder) {
-         holder.onUnload();
+@@ -1146,6 +_,7 @@
          this.autoSaveQueue.remove(holder);
          PlatformHooks.get().onChunkHolderDelete(this.world, holder.vanillaChunkHolder);
          this.chunkHolders.remove(CoordinateUtils.getChunkKey(holder.chunkX, holder.chunkZ));

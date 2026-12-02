@@ -1,0 +1,26 @@
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkFullTask.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/task/ChunkFullTask.java
+@@ -49,6 +_,7 @@
+ 
+         // See Vanilla ChunkPyramid#LOADING_PYRAMID.FULL for what this function should be doing
+         final LevelChunk chunk;
++        java.util.List<java.util.UUID> multiPaperGeneratedEntities = null; // MultiPaper
+         try {
+             // moved from the load from nbt stage into here
+             final PoiChunk poiChunk = this.chunkHolder.getPoiChunk();
+@@ -64,6 +_,7 @@
+             } else {
+                 final ServerLevel world = this.world;
+                 final ProtoChunk protoChunk = (ProtoChunk)this.fromChunk;
++                multiPaperGeneratedEntities = new java.util.ArrayList<>(); for (final net.minecraft.nbt.CompoundTag tag : protoChunk.getEntities()) tag.read("UUID", net.minecraft.core.UUIDUtil.CODEC).ifPresent(multiPaperGeneratedEntities::add); // MultiPaper - only generated chunks are still a proto chunk here
+                 chunk = new LevelChunk(this.world, protoChunk, (final LevelChunk unused) -> {
+                     PlatformHooks.get().postLoadProtoChunk(world, protoChunk);
+                 });
+@@ -95,6 +_,7 @@
+             return;
+         }
+         this.complete(chunk, null);
++        if (multiPaperGeneratedEntities != null) puregero.multipaper.MultiPaperGeneratedChunkHandler.onGenerated(this.chunkHolder, multiPaperGeneratedEntities); // MultiPaper
+     }
+ 
+     protected volatile boolean scheduled;

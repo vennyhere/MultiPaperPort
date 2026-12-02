@@ -1,0 +1,15 @@
+--- a/net/minecraft/server/level/WorldGenRegion.java
++++ b/net/minecraft/server/level/WorldGenRegion.java
+@@ -308,6 +_,12 @@
+                 }
+             }
+ 
++            // MultiPaper start - Another server may have finished this neighbour without us, it must not be changed any more (never happens with a single server)
++            if ((abs != 0 || abs1 != 0) && this.getChunk(sectionPosX, sectionPosZ).getPersistedStatus().isOrAfter(ChunkStatus.LIGHT)) {
++                return false;
++            }
++            // MultiPaper end
++
+             return true;
+         } else {
+             // Paper start - Buffer OOB setBlock calls

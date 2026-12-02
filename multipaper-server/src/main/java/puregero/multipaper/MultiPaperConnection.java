@@ -348,7 +348,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getPersistedStatus() != ChunkStatus.FULL) {
                 // A server has locked the chunk, which means their chunk must be full.
                 // Let's redownload their full copy
-                SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
+                SendChunkPacket.reloadChunk(message.world, message.cx, message.cz, ChunkStatus.FULL);
             }
         }
 
@@ -411,8 +411,13 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             NewChunkHolder holder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
             if (holder == null) {
                 LOGGER.warn("Received a chunk change status notification for an unloaded chunk " + message.world + ";" + message.cx + ";" + message.cz + " from " + server.getName());
-            } else if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getPersistedStatus().isOrAfter(status)) {
-                SendChunkPacket.forceChunkUnsafeUnload(message.world, message.cx, message.cz);
+            } else {
+                if (holder.getCurrentChunk() != null && !holder.getCurrentChunk().getPersistedStatus().isOrAfter(status)) {
+                    SendChunkPacket.reloadChunk(message.world, message.cx, message.cz, status);
+                }
+                if (status == ChunkStatus.FULL) {
+                    MultiPaper.runSync(() -> MultiPaperGeneratedChunkHandler.onGeneratedByExternalServer(holder, server));
+                }
             }
         }
     }
