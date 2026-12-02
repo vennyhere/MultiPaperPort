@@ -13,6 +13,7 @@ for r in multipaper-server/src/minecraft/java paper-server; do
   fi
 done
 ./gradlew rebuildAllServerFilePatches --no-configuration-cache > logs/rebuild.log 2>&1 || { tail -20 logs/rebuild.log; exit 1; }
+./gradlew :multipaper-master:shadowJar --no-configuration-cache > logs/master.log 2>&1 || { tail -20 logs/master.log; exit 1; }
 ./gradlew createMojmapPaperclipJar --no-configuration-cache > logs/paperclip.log 2>&1 || { grep -n "error:" logs/paperclip.log | head -20; exit 1; }
 ./gradlew --stop > /dev/null 2>&1 || true
 bash tools/deploy.sh

@@ -49,12 +49,27 @@ public class MultiPaperChunkHandler {
     }
 
     public static void onChunkUnload(NewChunkHolder newChunkHolder, @Nullable ChunkAccess chunk, @Nullable ChunkEntitySlices chunkEntitySlices) {
+        newChunkHolder.multiPaperReadChunk = false;
         if (newChunkHolder.hasExternalLockRequest) {
             MultiPaper.unlockChunk(newChunkHolder, chunk, chunkEntitySlices);
         }
         MultiPaper.getConnection().sendAndAwaitReply(new UnsubscribeChunkMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ), BooleanMessageReply.class).thenRun(() ->
             onChunkUnsubscribed(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ)
         );
+    }
+
+    /**
+     * Reading chunk or entity data from the master subscribes us to it. The unload hooks only run for data that was
+     * fully loaded, so a holder removed after its load was cancelled would stay subscribed forever and the master would
+     * keep sending other servers to us for data we don't have.
+     */
+    public static void onChunkHolderRemoved(NewChunkHolder holder) {
+        if (holder.multiPaperReadEntities) {
+            MultiPaperEntitiesHandler.onEntitiesUnload(holder);
+        }
+        if (holder.multiPaperReadChunk) {
+            onChunkUnload(holder, null, null);
+        }
     }
 
     public static void onChunkUnsubscribed(String world, int cx, int cz) {

@@ -113,6 +113,7 @@ public class MultiPaperEntitiesHandler {
     }
 
     public static void onEntitiesUnload(NewChunkHolder newChunkHolder) {
+        newChunkHolder.multiPaperReadEntities = false;
         MultiPaper.getConnection().send(new UnsubscribeEntitiesMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
 
         // Clear our cache of other servers that are subscribed to this chunk

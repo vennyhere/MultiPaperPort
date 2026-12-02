@@ -55,6 +55,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
@@ -249,10 +250,16 @@ public class MultiPaper {
         }
     }
 
+    private static final Set<String> loggedUnsubscribed = ConcurrentHashMap.newKeySet();
+
     public static void broadcastPacketToExternalServers(String world, ExternalServerPacket packet) {
         forEachExternalServer(externalServer -> {
-            if (externalServer.getConnection() != null && externalServer.getConnection().isOpen() && externalServer.getConnection().subscribedWorlds.contains(world)) {
-                externalServer.getConnection().send(packet);
+            if (externalServer.getConnection() != null && externalServer.getConnection().isOpen()) {
+                if (externalServer.getConnection().subscribedWorlds.contains(world)) {
+                    externalServer.getConnection().send(packet);
+                } else if (!externalServer.isMe() && loggedUnsubscribed.add(externalServer.getName() + "/" + world)) {
+                    LOGGER.warn("Not sending " + packet.getClass().getSimpleName() + " to " + externalServer.getName() + " as it hasn't subscribed to world " + world + " (subscribed to " + externalServer.getConnection().subscribedWorlds + ")");
+                }
             }
         });
     }
@@ -370,6 +377,19 @@ public class MultiPaper {
                 }
 
                 return forceReadChunk(world, path, cx, cz).thenApply(data -> data.length == 0 ? null : new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data))));
+            }
+        }
+
+        if (!path.equals("poi")) {
+            NewChunkHolder holder = getChunkHolder(world, cx, cz);
+            if (holder == null) {
+                // The load was cancelled and the holder removed, don't subscribe to data that nothing would unsubscribe from
+                return forceReadChunk(world, path, cx, cz).thenApply(data -> data.length == 0 ? null : new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data))));
+            }
+            if (path.equals("entities")) {
+                holder.multiPaperReadEntities = true;
+            } else {
+                holder.multiPaperReadChunk = true;
             }
         }
 

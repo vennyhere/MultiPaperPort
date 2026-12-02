@@ -45,10 +45,27 @@
      // generation status state
  
      /**
-@@ -674,6 +_,12 @@
+@@ -674,6 +_,29 @@
  
      private int totalNeighboursUsingThisChunk = 0;
  
++    // MultiPaper start - answer entity requests from other servers, and track what the master subscribed us to
++    public volatile boolean multiPaperReadEntities = false; // reading from the master also subscribes us to the data
++    public volatile boolean multiPaperReadChunk = false;
++
++    public record MultiPaperEntityState(@org.jspecify.annotations.Nullable ChunkEntitySlices loaded, @org.jspecify.annotations.Nullable CompoundTag pending, boolean loading) {}
++
++    public MultiPaperEntityState multiPaperGetEntityState() {
++        final ReentrantAreaLock.Node schedulingLock = this.scheduler.schedulingLockArea.lock(this.chunkX, this.chunkZ);
++        try {
++            return new MultiPaperEntityState(this.entityChunk == null || this.entityChunk.isTransient() ? null : this.entityChunk,
++                this.pendingEntityChunk, this.entityDataLoadTask != null);
++        } finally {
++            this.scheduler.schedulingLockArea.unlock(schedulingLock);
++        }
++    }
++    // MultiPaper end
++
 +    // MultiPaper start - removing a holder that generation depends on crashes the chunk system
 +    public boolean multiPaperIsUsedByGeneration() {
 +        return this.totalNeighboursUsingThisChunk != 0 || this.generationTask != null;
