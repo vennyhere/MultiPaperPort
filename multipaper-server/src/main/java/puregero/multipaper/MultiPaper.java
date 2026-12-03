@@ -196,6 +196,32 @@ public class MultiPaper {
         return future;
     }
 
+    /**
+     * Like sendPlayerConnect, but if the player is still on another server, gives that server some time to save them
+     */
+    public static CompletableFuture<Boolean> waitForPlayerConnect(UUID uuid) {
+        return waitForPlayerConnect(uuid, System.currentTimeMillis() + 10_000);
+    }
+
+    private static CompletableFuture<Boolean> waitForPlayerConnect(UUID uuid, long giveUpAt) {
+        return sendPlayerConnect(uuid).thenCompose(connected -> {
+            if (connected || System.currentTimeMillis() > giveUpAt) {
+                return CompletableFuture.completedFuture(connected);
+            }
+            return CompletableFuture.supplyAsync(() -> waitForPlayerConnect(uuid, giveUpAt), CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS)).thenCompose(future -> future);
+        });
+    }
+
+    private static final Map<UUID, CompletableFuture<Void>> pendingPlayerData = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void sendPlayerData(String uuidString, puregero.multipaper.mastermessagingprotocol.messages.masterbound.MasterBoundMessage message) {
+        UUID uuid = UUID.fromString(uuidString);
+        CompletableFuture<Void> stored = new CompletableFuture<>();
+        CompletableFuture<Void> allStored = pendingPlayerData.merge(uuid, stored, (previous, next) -> CompletableFuture.allOf(previous, next));
+        getConnection().send(message, reply -> stored.complete(null));
+        allStored.thenRun(() -> pendingPlayerData.remove(uuid, allStored));
+    }
+
     static final Set<UUID> connectedPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static void sendPlayerDisconnect(ServerPlayer player) {
@@ -203,8 +229,11 @@ public class MultiPaper {
     }
 
     public static void sendPlayerDisconnect(UUID uuid) {
-        connectedPlayers.remove(uuid);
-        getConnection().send(new PlayerDisconnectMessage(uuid));
+        // Another server may load the player as soon as the master knows that they're gone, so everything has to be stored by then
+        pendingPlayerData.getOrDefault(uuid, CompletableFuture.completedFuture(null)).thenRun(() -> {
+            connectedPlayers.remove(uuid);
+            getConnection().send(new PlayerDisconnectMessage(uuid));
+        });
     }
 
     public static void onStart(SocketAddress bindAddress) {
@@ -515,7 +544,7 @@ public class MultiPaper {
     public static void writePlayer(String world, String uuid, CompoundTag compoundTag) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         NbtIo.writeCompressed(compoundTag, buffer);
-        getConnection().send(new WritePlayerMessage(world, uuid, buffer.toByteArray()), message -> { /* do nothing */ });
+        sendPlayerData(uuid, new WritePlayerMessage(world, uuid, buffer.toByteArray()));
     }
 
     public static String readAdvancements(String world, String uuid) {
@@ -523,7 +552,7 @@ public class MultiPaper {
     }
 
     public static void writeAdvancements(String world, String uuid, String json) {
-        getConnection().send(new WriteAdvancementsMessage(world, uuid, json.getBytes(StandardCharsets.UTF_8)), message -> { /* do nothing */ });
+        sendPlayerData(uuid, new WriteAdvancementsMessage(world, uuid, json.getBytes(StandardCharsets.UTF_8)));
     }
 
     public static String readStats(String world, String uuid) {
@@ -531,7 +560,7 @@ public class MultiPaper {
     }
 
     public static void writeStats(String world, String uuid, String json) {
-        getConnection().send(new WriteStatsMessage(world, uuid, json.getBytes(StandardCharsets.UTF_8)), message -> { /* do nothing */ });
+        sendPlayerData(uuid, new WriteStatsMessage(world, uuid, json.getBytes(StandardCharsets.UTF_8)));
     }
 
     public static DataInputStream readUid(String world) throws IOException {

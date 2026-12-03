@@ -9,6 +9,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -245,9 +246,10 @@ public class MultiPaperEntitiesHandler {
                 ((ExternalPlayer) entity).updatingData = true;
             }
 
-            entity.getEntityData().assignValues(setEntityDataPacket.packedItems());
+            final List<SynchedEntityData.DataValue<?>> packedItems = MultiPaper.isRealPlayer(entity) ? withoutClientState(entity, setEntityDataPacket.packedItems()) : setEntityDataPacket.packedItems();
+            entity.getEntityData().assignValues(packedItems);
             if (entity instanceof LivingEntity livingEntity) {
-                for (SynchedEntityData.DataValue<?> item : setEntityDataPacket.packedItems()) {
+                for (SynchedEntityData.DataValue<?> item : packedItems) {
                     if (item.id() == LivingEntity.DATA_HEALTH_ID.id()) {
                         // Dumb CraftBukkit needs us to set the health using setHealth instead of simply updating the entity data
                         livingEntity.setHealth((Float) item.value());
@@ -255,14 +257,19 @@ public class MultiPaperEntitiesHandler {
                 }
             }
 
-            // Due 1.19.3 packet changes when apply the values we should resync it to local players.
-            if (entity.moonrise$getTrackedEntity() != null) {
-                entity.moonrise$getTrackedEntity().seenBy.forEach(serverplayerconnection -> {
-                    if (MultiPaper.isRealPlayer(serverplayerconnection.getPlayer())) {
-                        java.util.List<SynchedEntityData.DataValue<?>> values = entity.getEntityData().getNonDefaultValues();
-                        if (values != null) serverplayerconnection.send(new ClientboundSetEntityDataPacket(entity.getId(), values));
+            // Applying the values doesn't mark them as changed, so send them to the players of this server ourselves. Send exactly
+            // these values: a value that's back to its default (stopped sprinting, stood up) has to be sent as well
+            ChunkMap.TrackedEntity trackedEntity = entity.moonrise$getTrackedEntity();
+            if (trackedEntity != null) {
+                trackedEntity.serverEntity.multiPaperUpdateTrackedData(); // For players that start to see this entity later
+                for (ServerPlayerConnection serverPlayerConnection : trackedEntity.seenBy) {
+                    if (MultiPaper.isRealPlayer(serverPlayerConnection.getPlayer())) {
+                        serverPlayerConnection.send(new ClientboundSetEntityDataPacket(entity.getId(), packedItems));
                     }
-                });
+                }
+            }
+            if (MultiPaper.isRealPlayer(entity)) {
+                ((ServerPlayer) entity).connection.send(new ClientboundSetEntityDataPacket(entity.getId(), packedItems));
             }
 
             if (entity instanceof ExternalPlayer) {
@@ -367,6 +374,27 @@ public class MultiPaperEntitiesHandler {
                 MultiPaper.broadcastPacketToExternalServers(new EntityUpdatePacket(entity, new ClientboundSetEntityDataPacket(entity.getId(), entity.getEntityData().getAll())));
             }
         });
+    }
+
+    /**
+     * Another server has changed something of a player that is connected to this server. The whole byte with the shared flags
+     * is sent, and what that server knows about sprinting and sneaking may be outdated. Only the player's client decides that.
+     */
+    private static List<SynchedEntityData.DataValue<?>> withoutClientState(Entity entity, List<SynchedEntityData.DataValue<?>> items) {
+        final int clientFlags = 1 << Entity.FLAG_SHIFT_KEY_DOWN | 1 << Entity.FLAG_SPRINTING | 1 << Entity.FLAG_SWIMMING | 1 << Entity.FLAG_FALL_FLYING;
+        List<SynchedEntityData.DataValue<?>> result = new ArrayList<>(items.size());
+        for (SynchedEntityData.DataValue<?> item : items) {
+            if (item.id() == Entity.DATA_POSE.id()) {
+                continue;
+            }
+            if (item.id() == Entity.DATA_SHARED_FLAGS_ID.id()) {
+                byte flags = (byte) (((Byte) item.value() & ~clientFlags) | (entity.getEntityData().get(Entity.DATA_SHARED_FLAGS_ID) & clientFlags));
+                result.add(SynchedEntityData.DataValue.create(Entity.DATA_SHARED_FLAGS_ID, flags));
+            } else {
+                result.add(item);
+            }
+        }
+        return result;
     }
 
     public static boolean shouldSyncEntity(Entity entity) {

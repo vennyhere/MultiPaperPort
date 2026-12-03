@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.ProfilePublicKey;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import puregero.multipaper.ExternalServerConnection;
+import puregero.multipaper.MultiPaper;
 
 import java.util.UUID;
 
@@ -36,14 +37,16 @@ public class SetPlayerChatStatePacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(this.uuid);
-        if (player != null) {
-            player.setChatSession(new RemoteChatSession(
-                    this.chatSession.sessionId(),
-                    new ProfilePublicKey(this.chatSession.profilePublicKey())
-            ));
-        } else {
-            LOGGER.warn("Could not find player for SetPlayerChatStatePacket " + this.uuid + ": " + player);
-        }
+        MultiPaper.runSync(() -> { // The player may be created by the previous packet, which happens on the main thread
+            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(this.uuid);
+            if (player != null) {
+                player.setChatSession(new RemoteChatSession(
+                        this.chatSession.sessionId(),
+                        new ProfilePublicKey(this.chatSession.profilePublicKey())
+                ));
+            } else {
+                LOGGER.warn("Could not find player for SetPlayerChatStatePacket " + this.uuid + ": " + player);
+            }
+        });
     }
 }

@@ -79,7 +79,7 @@ public class ExternalServerPacketSerializer {
         addPacket(AddDeltaMovementPacket.class, AddDeltaMovementPacket::new);
         addPacket(PistonMoveBlockStartPacket.class, PistonMoveBlockStartPacket::new);
         addPacket(PistonMoveBlockEndPacket.class, PistonMoveBlockEndPacket::new);
-        addPacket(AddPendingMessagePacket.class, AddPendingMessagePacket::new);
+        addPacket(PlayerChatMessagePacket.class, PlayerChatMessagePacket::new);
         addPacket(SetPlayerChatStatePacket.class, SetPlayerChatStatePacket::new);
         addPacket(EntityPersistentDataUpdatePacket.class, EntityPersistentDataUpdatePacket::new);
         addPacket(PlayerImpulsePacket.class, PlayerImpulsePacket::new);

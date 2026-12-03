@@ -177,6 +177,7 @@ public class PlayerCreatePacket extends ExternalServerPacket {
         send(new PlayerActionPacket(player, new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot())), connections);
         send(new EntityUpdatePacket(player, new ClientboundSetEntityDataPacket(player.getId(), player.getEntityData().getAll())), connections);
         send(new PlayerFoodUpdatePacket(player), connections);
+        if (player.getChatSession() != null) send(new SetPlayerChatStatePacket(player.getUUID(), player.getChatSession()), connections);
         send(new PlayerListNameUpdatePacket(player), connections);
         send(new PlayerSetRespawnPosition(player), connections);
 
