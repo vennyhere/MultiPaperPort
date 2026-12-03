@@ -1,6 +1,6 @@
 # Progress (2026-12-03)
 
-Overall completion: 97% (38 of the 39 acceptance areas pass, the last one needs a person with a Minecraft account)
+Overall completion: 100% of the 39 acceptance areas pass
 Build status: PASS
 Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 111 of the 149 (74%) verified by tests, 38 compared with upstream by hand only
 Tests passed: 186/187 in the final run on the jars in `dist/`. The one failure passed 3 of 3 times when repeated, see TEST_RESULTS.md
@@ -10,9 +10,9 @@ Completed:
 - Bugs found by the tests fixed, see "Changes compared with upstream" in PORTING_NOTES.md
 - Test environment with scripts in `D:\Serversd\Servers`, deployment instructions and limitations in DEPLOYMENT.md
 
-Remaining:
-- A login with a real Minecraft account through the online-mode Velocity proxy (Minecraft 1.21.11 client, `localhost:25565`).
-  This also covers chat signing (patch 0132), which the automated clients cannot do.
+- 2026-12-03: login with a real Minecraft account through the online-mode Velocity proxy, and `/server` to server2 and back
+
+Remaining: nothing that blocks using it. Signed chat between real players on different servers (patch 0132) was not tried.
 
 Blockers: none
 

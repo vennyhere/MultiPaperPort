@@ -51,7 +51,7 @@ NOTES = {
     '0132': 'needs clients with a Mojang profile key, the bots have none',
 }
 AREAS = [
-    ('Server startup', 'I-Master I-Server1 I-Server2'), ('Master connections', 'I-master-registered'), ('Velocity connections and authentication', 'I-velocity-online I-velocity-modern I-Server1-forwarding I-Server2-forwarding P01', 'A real Mojang login through the online-mode proxy has to be done by a person'),
+    ('Server startup', 'I-Master I-Server1 I-Server2'), ('Master connections', 'I-master-registered'), ('Velocity connections and authentication', 'I-velocity-online I-velocity-modern I-Server1-forwarding I-Server2-forwarding P01'), # plus the real login below,
     ('Player connections and server transfers', 'P01 P02 S17 F19'), ('Shared world consistency', 'S04 S05 R03 K01'), ('Chunk synchronization', 'S04 S05 M02'), ('Chunk ownership transfers', 'M01'), ('Concurrent chunk access', 'M02 K01'),
     ('Cross-server block changes', 'S04 S05 F10'), ('Block entity synchronization', 'M03 F09 F11'), ('Entity visibility', 'S03 S14 F25'), ('Entity ownership transfers', 'M15'), ('Player handoff', 'M23 S17 F19'), ('Entity handoff', 'M15 F27'), ('PvP', 'M07'), ('Knockback', 'M07 M11'),
     ('Mace combat', 'M08'), ('Projectiles', 'M09'), ('Ender pearls', 'M10'), ('Wind charges', 'M11'), ('Elytra', 'M12'), ('Inventory synchronization', 'S15 S17 M05 M21 M22'), ('Ender chest synchronization', 'M04'), ('Redstone', 'M13 M14'), ('Mob synchronization', 'M16 F13'),
@@ -141,7 +141,7 @@ for a in AREAS:
     s = state(a[1])
     status = 'NOT TESTED' if s is None else 'FAIL' if not s else 'PARTIAL' if len(a) > 2 else 'PASS'
     areas[status] += 1
-    area_rows.append('| %s | %s | %s%s |' % (a[0], status, 'L-* at all four latencies' if a[1] == 'LATENCY' else a[1].replace(' ', ', '), '. ' + a[2] if len(a) > 2 else ''))
+    area_rows.append('| %s | %s | %s%s |' % (a[0], status, 'L-* at all four latencies' if a[1] == 'LATENCY' else a[1].replace(' ', ', ') + ('; a real account logged in through the online-mode proxy and switched servers on 2026-12-03' if a[0].startswith('Velocity') else ''), '. ' + a[2] if len(a) > 2 else ''))
 run_rows = ['| `%s` | %d/%d | %s |' % (n, sum(r['status'] == 'PASS' for r in rs), len(rs), ', '.join('%s (%s)' % (r['id'], r['label']) for r in rs if r['status'] != 'PASS') or 'none') for n, rs, _ in runs]
 summary = open(os.path.join(sys.argv[1], 'summary.md'), encoding='utf-8-sig').read().split('\n', 2)[2]
 open(os.path.join(ROOT, 'TEST_RESULTS.md'), 'w', encoding='utf-8', newline='\n').write('''# Test results
