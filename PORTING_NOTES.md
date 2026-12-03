@@ -111,6 +111,8 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
   clients disconnect when the numbers have a gap. This replaces upstream's `AddPendingMessagePacket`.
 - **Entity data** that returns to its default is sent to players as well, and another server cannot change sprinting, sneaking, swimming
   and gliding of a player.
+- **Projectiles** that hit a player or mob of another server are handled by the server where they fly. Upstream forwards the hit but
+  still runs the rest of `onHit`, so potions, wind charges and fireballs went off on both servers. Only arrows and tridents are forwarded.
 - **Signs** use the chunk of the sign, not of the player, to find the server that must handle the edit.
 - **Points of interest**: whether a section is part of a village is updated when another server's villager claims a job site.
 - **File sync** compares paths with forward slashes, it never matched a directory on Windows.

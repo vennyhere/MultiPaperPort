@@ -17,7 +17,7 @@
          this.leftOwner = input.getBooleanOr("LeftOwner", false);
          this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
      }
-@@ -347,11 +_,29 @@
+@@ -347,11 +_,30 @@
      protected void onItemBreak(Item item) {
      }
  
@@ -31,8 +31,9 @@
 +            // MultiPaper start - handle entity hits on the entity's server
 +            // What happens to an arrow depends on the entity (shield, invulnerability). Most other projectiles explode, splash or
 +            // break in their own onHit, after this method. That may only happen on one server, so they're handled completely by this
-+            // one: damage, effects and knockback are sent to the entity's server by themselves.
-+            if (this instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow || this instanceof FishingHook) {
++            // one: damage, effects and knockback are sent to the entity's server by themselves. Every server has its own fishing hook,
++            // the one on the entity's server pulls it.
++            if (this instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow) {
 +                if (this.hasHitEntity) {
 +                    return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
 +                }
