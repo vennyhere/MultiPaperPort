@@ -37,6 +37,22 @@
      }
  
      // Paper start - optimise random ticking
+@@ -1353,13 +_,13 @@
+         if (isRaining != this.isRaining()) {
+             // Only send weather packets to those affected
+             for (ServerPlayer player : this.players) {
+-                if (player.level() == this) {
++                if (player.level() == this && !puregero.multipaper.MultiPaper.isExternalPlayer(player)) { // MultiPaper - every server tells its own players
+                     player.setPlayerWeather((!isRaining ? org.bukkit.WeatherType.DOWNFALL : org.bukkit.WeatherType.CLEAR), false);
+                 }
+             }
+         }
+         for (ServerPlayer player : this.players) {
+-            if (player.level() == this) {
++            if (player.level() == this && !(puregero.multipaper.MultiPaper.isExternalPlayer(player) && player.weatherType == null)) { // MultiPaper - every server tells its own players, the rain levels of the servers differ a bit
+                 player.updateWeather(this.oRainLevel, this.rainLevel, this.oThunderLevel, this.thunderLevel);
+             }
+         }
 @@ -1447,6 +_,7 @@
          profilerFiller.incrementCounter("tickNonPassenger");
          final boolean isActive = io.papermc.paper.entity.activation.ActivationRange.checkIfActive(entity); // Paper - EAR 2
@@ -97,11 +113,27 @@
      public @Nullable Entity getEntityOrPart(int id) {
          Entity entity = this.getEntities().get(id);
          return entity != null ? entity : this.dragonParts.get(id);
-@@ -2372,6 +_,7 @@
+@@ -2369,6 +_,7 @@
+     @Override
+     public void setRespawnData(LevelData.RespawnData respawnData) {
+         // Paper start
++        final boolean multiPaperChanged = !this.serverLevelData.getRespawnData().positionEquals(respawnData) || this.server.overworld().serverLevelData.respawnDimension != this.dimension(); // MultiPaper
          if (!this.serverLevelData.getRespawnData().positionEquals(respawnData)) {
              org.bukkit.Location previousLocation = this.getWorld().getSpawnLocation();
              this.serverLevelData.setSpawn(respawnData);
-+            if (!puregero.multipaper.externalserverprotocol.SpawnUpdatePacket.updatingSpawn) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.getWorld().getName(), new puregero.multipaper.externalserverprotocol.SpawnUpdatePacket(this)); // MultiPaper
-             this.server.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetDefaultSpawnPositionPacket(respawnData), this.dimension());
+@@ -2380,6 +_,7 @@
+             this.server.overworld().serverLevelData.respawnDimension = this.dimension();
              this.server.updateEffectiveRespawnData();
-             new org.bukkit.event.world.SpawnChangeEvent(this.getWorld(), previousLocation).callEvent();
+         }
++        if (multiPaperChanged) puregero.multipaper.externalserverprotocol.SpawnUpdatePacket.onSpawnChange(this); // MultiPaper
+         // Paper end
+     }
+ 
+@@ -2397,6 +_,7 @@
+         if (add && flag) {
+             this.getChunk(chunkX, chunkZ);
+         }
++        if (flag) puregero.multipaper.externalserverprotocol.ForcedChunksPacket.onChange(this, chunkX, chunkZ, add); // MultiPaper
+ 
+         return flag;
+     }

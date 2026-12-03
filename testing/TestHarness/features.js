@@ -18,6 +18,16 @@ module.exports = async (c) => {
         const old = (await world(S1)).spawn.split(',').slice(1).join(' ');
         await cmd(S2, `setworldspawn 123 88 -77`); await synced('spawn', async (s) => (await world(s)).spawn === 'world,123,88,-77');
         await cmd(S1, `setworldspawn ${old}`); await synced('spawn', async (s) => (await world(s)).spawn.split(',').slice(1).join(' ') === old);
+        // A new spawn of one world must not change in which world players without a bed respawn
+        const end = (await world(S1, 'world_the_end')).spawn.split(',').slice(1), respawn = (w) => synced(`respawn world ${w}`, async (s) => (await world(s)).respawnworld === w);
+        await probe(S1, 'setspawn world_the_end 11 66 12'); await synced('spawn set by a plugin', async (s) => (await world(s, 'world_the_end')).spawn === 'world_the_end,11,66,12'); await sleep(500); await respawn('world');
+        await probe(S2, `setspawn world_the_end ${end.join(' ')}`); await probe(S2, 'respawnworld world_nether'); await respawn('world_nether'); await probe(S1, 'respawnworld world'); await respawn('world');
+        await cmd(S2, 'worldborder damage amount 0.5'); await cmd(S1, 'worldborder damage buffer 9'); await synced('border damage', async (s) => /,0.5,9(\.0)?$/.test((await world(s)).border));
+        await cmd(S1, 'worldborder damage amount 0.25'); await cmd(S2, 'worldborder damage buffer 5'); await synced('border damage', async (s) => /,0.25,5(\.0)?$/.test((await world(s)).border));
+        await cmd(S1, 'worldborder set 1000000'); await synced('border size', async (s) => /^1000000(\.0)?,/.test((await world(s)).border)); await cmd(S2, 'save-all', /Saved/); await sleep(1500);
+        await cmd(S1, 'worldborder set 59999968'); await synced('border size after the other server has saved', async (s) => /^5.9999968E7,/.test((await world(s)).border));
+        await cmd(S1, 'forceload add 50000 50000', /Marked/); await sleep(500); await cmd(S2, 'forceload query 50000 50000', /is marked/); await cmd(S2, 'forceload remove 50000 50000', /Unmarked/); await sleep(500); await cmd(S1, 'forceload query 50000 50000', /is not marked/);
+        await cmd(S2, 'stopwatch create mpt:one', /Created/); await sleep(500); await cmd(S1, 'stopwatch query mpt:one', /has run/); await cmd(S1, 'stopwatch remove mpt:one', /Removed/); await sleep(500); await cmd(S2, 'stopwatch query mpt:one', /does not exist/);
         await cmd(S1, 'whitelist on'); await synced('whitelist', async (s) => (await world(s)).whitelist === 'true');
         await cmd(S2, 'whitelist off'); await synced('whitelist', async (s) => (await world(s)).whitelist === 'false');
         return 'changed from both servers';

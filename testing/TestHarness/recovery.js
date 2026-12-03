@@ -109,8 +109,18 @@ async function masterOutage(how) {
     });
 
     if (!only || only.includes('C05')) await test('C05', 'Crashed server rejoins and sees the changes made while it was down', async () => {
+        // These are only sent when they change, so server2 has to ask for them
+        const state = async (s) => { const w = await probe(s, `winfo ${W}`); return [w.raining, w.sleeping, w.difficulty, w.border, w.spawn, w.respawnworld].join(' '); };
+        const old = (await probe(S1, `winfo ${W}`)).spawn.split(',').slice(1).join(' ');
+        for (const c of ['weather rain', 'gamerule minecraft:players_sleeping_percentage 37', 'difficulty hard', 'worldborder damage amount 0.5', 'worldborder set 500000', 'setworldspawn 50 90 60', `forceload add ${BX + 3200} ${BZ}`, 'stopwatch create mpt:rec']) await cmd(S1, c);
         start('Server2');
         assert(await until(() => count(S2, /Connected to external server server1/g) > 0, 60000), 'not connected to server1');
+        assert(await until(() => fs.readFileSync(path.join(ROOT, S2, 'logs', 'latest.log'), 'utf8').includes('Done ('), 60000, 500), 'server2 is not up'); await sleep(1500);
+        const expected = await state(S1); assert(/^true 37 HARD 500000\.0,0.5,/.test(expected), `server1 has ${expected}`);
+        assert(await until(async () => await state(S2) === expected, 10000, 500), `server1 has ${expected}, server2 has ${await state(S2)}`);
+        await cmd(S2, `forceload query ${BX + 3200} ${BZ}`, /is marked/); await cmd(S2, 'stopwatch query mpt:rec', /has run/);
+        for (const c of [`forceload remove ${BX + 3200} ${BZ}`, 'stopwatch remove mpt:rec', 'weather clear', 'gamerule minecraft:players_sleeping_percentage 100', 'difficulty normal', 'worldborder damage amount 0.2', 'worldborder set 59999968', `setworldspawn ${old}`]) await cmd(S1, c);
+        assert(await until(async () => /^false 100 NORMAL/.test(await state(S2)), 10000, 500), `after changing it back, server2 has ${await state(S2)}`);
         b = await createBot('mpRecB', 'server2');
         await cmd(S2, `gamemode creative ${b.username}`); await cmd(S2, `tp ${b.username} ${BX + 4} ${Y + 1} ${BZ + 4}`, /Teleported/);
         assert(await until(async () => (await probe(S2, `owner ${W} ${BC} ${ZC}`)).owner !== 'unloaded' && (await probe(S2, `block ${W} ${BX + 3} ${Y + 1} ${BZ + 10}`)).type === 'EMERALD_BLOCK', 30000, 500), 'change made during the downtime is missing');

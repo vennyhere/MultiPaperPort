@@ -140,3 +140,12 @@
      }
  
      @Override
+@@ -2677,7 +_,7 @@
+ 
+     public void updateScaledHealth(boolean sendHealth) {
+         // SPIGOT-3813: Attributes before health
+-        if (this.getHandle().connection != null) {
++        if (this.getHandle().connection != null && (sendHealth || !puregero.multipaper.MultiPaper.isExternalPlayer(this.getHandle()))) { // MultiPaper - the own server applies it too, and tells the player
+             this.getHandle().connection.send(new ClientboundUpdateAttributesPacket(this.getHandle().getId(), Set.of(this.getScaledMaxHealth())));
+             if (sendHealth) {
+                 this.sendHealthUpdate();

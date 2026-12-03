@@ -127,6 +127,33 @@
      public void resetSentInfo() {
          this.lastSentHealth = -1.0E8F;
          this.lastSentExp = -1; // CraftBukkit - Added to reset
+@@ -2262,7 +_,7 @@
+     @Override
+     protected void onEffectAdded(MobEffectInstance effectInstance, @Nullable Entity entity) {
+         super.onEffectAdded(effectInstance, entity);
+-        this.connection.send(new ClientboundUpdateMobEffectPacket(this.getId(), effectInstance, true));
++        if (!puregero.multipaper.MultiPaper.isExternalPlayer(this)) this.connection.send(new ClientboundUpdateMobEffectPacket(this.getId(), effectInstance, true)); // MultiPaper - the own server applies it too, and tells the player
+         if (effectInstance.is(MobEffects.LEVITATION)) {
+             this.levitationStartTime = this.tickCount;
+             this.levitationStartPos = this.position();
+@@ -2274,7 +_,7 @@
+     @Override
+     protected void onEffectUpdated(MobEffectInstance effectInstance, boolean forced, @Nullable Entity entity) {
+         super.onEffectUpdated(effectInstance, forced, entity);
+-        this.connection.send(new ClientboundUpdateMobEffectPacket(this.getId(), effectInstance, false));
++        if (!puregero.multipaper.MultiPaper.isExternalPlayer(this)) this.connection.send(new ClientboundUpdateMobEffectPacket(this.getId(), effectInstance, false)); // MultiPaper - the own server applies it too, and tells the player
+         CriteriaTriggers.EFFECTS_CHANGED.trigger(this, entity);
+     }
+ 
+@@ -2283,7 +_,7 @@
+         super.onEffectsRemoved(effects);
+ 
+         for (MobEffectInstance mobEffectInstance : effects) {
+-            this.connection.send(new ClientboundRemoveMobEffectPacket(this.getId(), mobEffectInstance.getEffect()));
++            if (!puregero.multipaper.MultiPaper.isExternalPlayer(this)) this.connection.send(new ClientboundRemoveMobEffectPacket(this.getId(), mobEffectInstance.getEffect())); // MultiPaper - the own server applies it too, and tells the player
+             if (mobEffectInstance.is(MobEffects.LEVITATION)) {
+                 this.levitationStartPos = null;
+             }
 @@ -2342,12 +_,12 @@
  
      @Override

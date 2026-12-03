@@ -8,6 +8,23 @@
      }
  
      public boolean isWithinBounds(BlockPos pos) {
+@@ -339,6 +_,8 @@
+ 
+     public void applyInitialSettings(long lerpBegin) {
+         if (!this.initialized) {
++            puregero.multipaper.MultiPaperWorldBorderHandler.updatingWorldBorder = true; // MultiPaper - only loaded, not changed: the other servers may have something newer
++            try { // MultiPaper
+             this.setCenter(this.settings.centerX(), this.settings.centerZ());
+             this.setDamagePerBlock(this.settings.damagePerBlock());
+             this.setSafeZone(this.settings.safeZone());
+@@ -349,6 +_,7 @@
+             } else {
+                 this.setSize(this.settings.size());
+             }
++            } finally { puregero.multipaper.MultiPaperWorldBorderHandler.updatingWorldBorder = false; } // MultiPaper
+ 
+             this.initialized = true;
+         }
 @@ -356,6 +_,8 @@
  
      // Paper start - add back applySettings

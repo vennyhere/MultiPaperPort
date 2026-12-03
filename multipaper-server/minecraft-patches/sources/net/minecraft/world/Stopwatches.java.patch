@@ -1,0 +1,26 @@
+--- a/net/minecraft/world/Stopwatches.java
++++ b/net/minecraft/world/Stopwatches.java
+@@ -45,6 +_,7 @@
+     public boolean add(Identifier id, Stopwatch stopwatch) {
+         if (this.stopwatches.putIfAbsent(id, stopwatch) == null) {
+             this.setDirty();
++            puregero.multipaper.externalserverprotocol.StopwatchPacket.onChange(this, id); // MultiPaper
+             return true;
+         } else {
+             return false;
+@@ -54,6 +_,7 @@
+     public boolean update(Identifier id, UnaryOperator<Stopwatch> operator) {
+         if (this.stopwatches.computeIfPresent(id, (identifier, stopwatch) -> operator.apply(stopwatch)) != null) {
+             this.setDirty();
++            puregero.multipaper.externalserverprotocol.StopwatchPacket.onChange(this, id); // MultiPaper
+             return true;
+         } else {
+             return false;
+@@ -64,6 +_,7 @@
+         boolean flag = this.stopwatches.remove(id) != null;
+         if (flag) {
+             this.setDirty();
++            puregero.multipaper.externalserverprotocol.StopwatchPacket.onChange(this, id); // MultiPaper
+         }
+ 
+         return flag;

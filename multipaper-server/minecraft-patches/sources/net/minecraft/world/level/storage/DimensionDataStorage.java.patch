@@ -28,7 +28,7 @@
              PushbackInputStream pushbackInputStream = new PushbackInputStream(new FastBufferedInputStream(inputStream), 2);
          ) {
              CompoundTag compressed;
-@@ -176,6 +_,22 @@
+@@ -176,6 +_,24 @@
          }
      }
  
@@ -43,8 +43,10 @@
 +        }
 +    }
 +
++    // Another server has saved this data. Only maps are read again: everything else (world border, raids, forced chunks, ...) is kept in
++    // use by the world and has its own sync. The world would continue with the old object, which is then not saved anymore
 +    public boolean multiPaperRemoveFromCache(String id) {
-+        return this.cache.keySet().removeIf(type -> type.id().equals(id));
++        return this.cache.entrySet().removeIf(entry -> entry.getKey().id().equals(id) && entry.getValue().filter(data -> !(data instanceof net.minecraft.world.level.saveddata.maps.MapItemSavedData || data instanceof net.minecraft.world.level.saveddata.maps.MapIndex)).isEmpty());
 +    }
 +    // MultiPaper end
 +

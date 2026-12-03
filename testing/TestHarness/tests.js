@@ -162,10 +162,29 @@ async function phaseMain() {
     });
 
     await test('S07', 'Weather is synced', async () => {
-        await consoleCmd('Server1', 'weather rain', /Set the weather|Changing to rain/i);
-        const ok = await waitFor(() => b.isRaining, 15000);
-        await consoleCmd('Server1', 'weather clear', /Set the weather|Changing to clear/i);
-        if (!ok) throw new Error('server2 player does not see rain');
+        const events = [], levels = [[], []], onLevel = [a, b].map((bot, i) => (p) => { if (p.reason === 'rain_level_change' || p.reason === 7) levels[i].push(p.gameMode); });
+        let packets = 0, longestPause = 0, last = Date.now();
+        const onPacket = (data, meta) => {
+            packets++; longestPause = Math.max(longestPause, Date.now() - last); last = Date.now();
+            if (meta.name === 'game_state_change' && events.length < 10) events.push(`${JSON.stringify(data.reason)}=${data.gameMode}`);
+        };
+        const raining = (server) => consoleCmd(server, 'execute if predicate {condition:"minecraft:weather_check",raining:true}', /Test (passed|failed)/, 5000).then((m) => m[1], () => 'no answer');
+        b._client.on('packet', onPacket); [a, b].forEach((bot, i) => bot._client.on('game_state_change', onLevel[i]));
+        try {
+            await consoleCmd('Server1', 'weather rain', /Set the weather|Changing to rain/i);
+            const started = Date.now();
+            const ok = await waitFor(() => b.rainState > 0, 15000);
+            if (!ok) {
+                const state = `rain on server1: ${await raining('Server1')}, on server2: ${await raining('Server2')}, player got ${packets} packets, longest pause ${longestPause} ms, weather packets [${events}]`;
+                const late = await waitFor(() => b.rainState > 0, 30000);
+                throw new Error(`server2 player does not see rain (${state}, ${late ? 'seen after ' + (Date.now() - started) + ' ms' : 'never seen'})`);
+            }
+            await sleep(3000); // It becomes stronger step by step. When both servers send it, it jumps up and down
+            levels.forEach((l, i) => { if (l.length < 20 || l.some((v, j) => j > 0 && v <= l[j - 1])) throw new Error(`rain levels of server${i + 1}'s player: ${l.slice(0, 60).map((v) => v.toFixed(2))}`); });
+        } finally {
+            b._client.removeListener('packet', onPacket); [a, b].forEach((bot, i) => bot._client.removeListener('game_state_change', onLevel[i]));
+            await consoleCmd('Server1', 'weather clear', /Set the weather|Changing to clear/i);
+        }
         return 'rain visible on server2';
     });
 

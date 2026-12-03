@@ -36,7 +36,7 @@ public class DifficultyUpdatePacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             World bukkitWorld = Bukkit.getWorld(world);
-            if (bukkitWorld instanceof CraftWorld craftWorld) {
+            if (bukkitWorld instanceof CraftWorld craftWorld && !craftWorld.getHandle().serverLevelData.getDifficulty().getKey().equals(difficulty)) {
                 updatingDifficulty = true;
                 try {
                     craftWorld.getHandle().getServer().setDifficulty(craftWorld.getHandle(), Difficulty.byName(difficulty), null, true);

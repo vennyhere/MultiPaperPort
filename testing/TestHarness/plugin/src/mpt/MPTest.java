@@ -139,7 +139,7 @@ public class MPTest extends JavaPlugin implements Listener {
                 World w = Bukkit.getWorld(a[2]); int raids = w.getRaids().size();
                 String dragon = "none";
                 if (w.getEnderDragonBattle() != null) { var b = w.getEnderDragonBattle(); dragon = b.getEnderDragon() == null ? "dead" : String.format(Locale.ROOT, "%.1f", b.getEnderDragon().getHealth()); dragon += ";killed=" + b.hasBeenPreviouslyKilled() + ";portal=" + loc(b.getEndPortalLocation()) + ";bar=" + String.format(Locale.ROOT, "%.3f", b.getBossBar().getProgress()) + ";barplayers=" + b.getBossBar().getPlayers().size(); }
-                return "difficulty=" + w.getDifficulty() + ";spawn=" + loc(w.getSpawnLocation()) + ";uuid=" + w.getUID() + ";seed=" + w.getSeed() + ";raids=" + raids + ";raid=" + (raids == 0 ? "none" : w.getRaids().get(0).getStatus() + "," + w.getRaids().get(0).getSpawnedGroups() + "," + w.getRaids().get(0).getTotalHealth()) + ";whitelist=" + Bukkit.hasWhitelist() + ";time=" + w.getFullTime() + ";dragon=" + dragon;
+                return "difficulty=" + w.getDifficulty() + ";spawn=" + loc(w.getSpawnLocation()) + ";uuid=" + w.getUID() + ";seed=" + w.getSeed() + ";raids=" + raids + ";raid=" + (raids == 0 ? "none" : w.getRaids().get(0).getStatus() + "," + w.getRaids().get(0).getSpawnedGroups() + "," + w.getRaids().get(0).getTotalHealth()) + ";whitelist=" + Bukkit.hasWhitelist() + ";respawnworld=" + Bukkit.getServer().getRespawnWorld().getName() + ";raining=" + w.hasStorm() + ";sleeping=" + w.getGameRuleValue("minecraft:players_sleeping_percentage") + ";border=" + w.getWorldBorder().getSize() + "," + w.getWorldBorder().getDamageAmount() + "," + w.getWorldBorder().getDamageBuffer() + ";time=" + w.getFullTime() + ";dragon=" + dragon;
             }
             case "poi": { // occupied points of interest near a position
                 Object level = Bukkit.getWorld(a[2]).getClass().getMethod("getHandle").invoke(Bukkit.getWorld(a[2]));
@@ -148,6 +148,8 @@ public class MPTest extends JavaPlugin implements Listener {
                 Object type = level.getClass().getMethod("getPoiManager").invoke(level).getClass().getMethod("getType", bp).invoke(level.getClass().getMethod("getPoiManager").invoke(level), pos);
                 return "type=" + (((Optional<?>) type).isPresent() ? "present" : "none") + ";village=" + level.getClass().getMethod("isVillage", bp).invoke(level, pos);
             }
+            case "setspawn": { World w = Bukkit.getWorld(a[2]); return "ok=" + w.setSpawnLocation(new Location(w, d(a[3]), d(a[4]), d(a[5]))); }
+            case "respawnworld": Bukkit.getServer().setRespawnWorld(Bukkit.getWorld(a[2])); return "ok=1";
             case "pistonlag": pistonLag = Integer.parseInt(a[2]); return "ok=1";
             case "eid": return "id=" + tagged(a[2]).getEntityId() + ";uuid=" + tagged(a[2]).getUniqueId();
             case "vel": tagged(a[2]).setVelocity(new org.bukkit.util.Vector(d(a[3]), d(a[4]), d(a[5]))); return "ok=1";

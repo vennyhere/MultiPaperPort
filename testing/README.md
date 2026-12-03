@@ -1,9 +1,5 @@
 # MultiPaper 1.21.11 test environment
 
-These are the scripts and tests that were used for the port, without the servers. They were written for one Windows PC, with this
-folder as `D:\Serversd\Servers` next to the source in `D:\Serversd\Source`. To use them, create the directories below with their jars
-and configuration, run `npm ci` in `TestHarness`, and change the Java path in `Env.ps1` if needed.
-
 | Component | Directory | Port (localhost) | Jar |
 |---|---|---|---|
 | Master | `Master` | 35353 | `MultiPaper-Master-1.21.11.jar` |
@@ -44,7 +40,7 @@ newly generated worlds and restores the backup afterwards, unless `-KeepTestData
 | File | Purpose |
 |---|---|
 | `tests.js` | basic sync, persistence after a restart, latency |
-| `mechanics.js` | gameplay across the border between two servers (M00-M25), `--suite features` runs `features.js` (F01-F42) |
+| `mechanics.js` | gameplay across the border between two servers (M00-M25), `--suite features` runs `features.js` (F01-F28) |
 | `recovery.js` | Master restart and crash, server crash, lost link between servers, long interruptions (C00-C09) |
 | `soak.js` | players fight, drop, trade and walk at the border while links are dropped; counts every item (K00-K03) |
 | `options.js` | configuration options, built-in proxy, Master as Velocity plugin (O, B and V tests) |

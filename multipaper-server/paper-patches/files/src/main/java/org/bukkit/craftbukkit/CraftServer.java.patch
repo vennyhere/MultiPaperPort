@@ -126,6 +126,14 @@
          this.worlds.remove(world.getName().toLowerCase(Locale.ROOT));
          this.console.removeLevel(handle);
          return true;
+@@ -1392,6 +_,7 @@
+ 
+         this.console.overworld().serverLevelData.respawnDimension = ((CraftWorld) world).getHandle().dimension();
+         this.console.updateEffectiveRespawnData();
++        puregero.multipaper.externalserverprotocol.SpawnUpdatePacket.onSpawnChange(((CraftWorld) world).getHandle()); // MultiPaper
+     }
+ 
+     public DedicatedServer getServer() {
 @@ -1407,6 +_,7 @@
  
      @Override

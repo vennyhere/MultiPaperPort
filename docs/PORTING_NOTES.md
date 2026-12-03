@@ -127,6 +127,15 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 
 - **`/tick`** and the tick manager of the API apply to all servers (`TickStatePacket`). A server that starts later joins in. Every server
   runs its own sprint.
+- **State of the world**: weather, gamerules, difficulty, spawn and border are only broadcast when they change, and a starting server reads
+  them from a `level.dat` that can be some minutes old. When two servers connect, the one that has run longer now sends them to the other
+  one (`WorldStatePacket`). Forced chunks (`/forceload`) and stopwatches are sent as well, upstream never synced them.
+- **Weather** packets only go to the players of the own server. Upstream sent the rain level of every server to every player, so it jumped.
+- **World spawn**: 1.21.9+ remembers in which world players without a bed respawn. Setting the spawn of a world on another server also moved
+  players there, `SpawnUpdatePacket` now carries that world separately. Spawns set by plugins are synced too.
+- **World border**: since 1.21.11 it is one of the world's data files. A server dropped its border object when another one had saved the
+  file, and the new object was neither synced nor saved. Only maps are read again now (`DimensionDataStorage.multiPaperRemoveFromCache`).
+  Loading the border no longer counts as a change, and the damage and its buffer are synced (`WorldBorderDamagePacket`).
 - **Advancements and statistics**: revoking an advancement and setting a statistic to a fixed value are sent as well, upstream only sends
   grants and increases.
 - **`Entity.setVelocity`** on an entity of another server is sent to that server (`AddDeltaMovementPacket` with `set`).

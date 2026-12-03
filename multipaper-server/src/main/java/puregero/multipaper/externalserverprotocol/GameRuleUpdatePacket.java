@@ -37,7 +37,7 @@ public class GameRuleUpdatePacket extends ExternalServerPacket {
     public void handle(ExternalServerConnection connection) {
         MultiPaper.runSync(() -> {
             World bukkitWorld = Bukkit.getWorld(world);
-            if (bukkitWorld != null) {
+            if (bukkitWorld != null && bukkitWorld.isGameRule(name) && !value.equals(bukkitWorld.getGameRuleValue(name))) {
                 updatingGamerules = true;
                 try {
                     bukkitWorld.setGameRuleValue(name, value);

@@ -88,6 +88,10 @@ public class ExternalServerPacketSerializer {
         addPacket(SkippedPacket.class, SkippedPacket::new);
         addPacket(ProjectileHitResultPacket.class, ProjectileHitResultPacket::new);
         addPacket(TickStatePacket.class, TickStatePacket::new);
+        addPacket(WorldStatePacket.class, WorldStatePacket::new);
+        addPacket(WorldBorderDamagePacket.class, WorldBorderDamagePacket::new);
+        addPacket(ForcedChunksPacket.class, ForcedChunksPacket::new);
+        addPacket(StopwatchPacket.class, StopwatchPacket::new);
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

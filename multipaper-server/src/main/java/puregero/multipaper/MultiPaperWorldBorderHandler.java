@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.jetbrains.annotations.NotNull;
 import puregero.multipaper.externalserverprotocol.SendUpdatePacket;
+import puregero.multipaper.externalserverprotocol.WorldBorderDamagePacket;
 
 import java.util.UUID;
 
@@ -42,10 +43,31 @@ public class MultiPaperWorldBorderHandler implements BorderChangeListener {
     }
 
     @Override
-    public void onSetDamagePerBlock(@NotNull WorldBorder border, double damagePerBlock) {}
+    public void onSetDamagePerBlock(@NotNull WorldBorder border, double damagePerBlock) {
+        onDamageChange(border);
+    }
 
     @Override
-    public void onSetSafeZone(@NotNull WorldBorder border, double safeZoneRadius) {}
+    public void onSetSafeZone(@NotNull WorldBorder border, double safeZoneRadius) {
+        onDamageChange(border);
+    }
+
+    private void onDamageChange(WorldBorder border) {
+        if (!updatingWorldBorder && border.world != null && border.world.getWorldBorder() == border) {
+            MultiPaper.broadcastPacketToExternalServers(border.world.getWorld().getName(), new WorldBorderDamagePacket(border));
+            border.world.saveIncrementally(true);
+        }
+    }
+
+    public static void handleDamage(WorldBorder border, double damagePerBlock, double safeZone) {
+        updatingWorldBorder = true;
+        try {
+            border.setDamagePerBlock(damagePerBlock);
+            border.setSafeZone(safeZone);
+        } finally {
+            updatingWorldBorder = false;
+        }
+    }
 
     private void onWorldBorderChange(WorldBorder border, Packet<?> packet) {
         if (!updatingWorldBorder && border.world != null && border.world.getWorldBorder() == border) {

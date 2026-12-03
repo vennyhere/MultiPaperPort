@@ -133,6 +133,7 @@ public class HelloPacket extends ExternalServerPacket {
                 connection.send(new SubscribeToWorldPacket(world.getName()));
             }
             TickStatePacket.onConnect(connection);
+            WorldStatePacket.onConnect(connection);
             if (reconnected) {
                 puregero.multipaper.MultiPaperResyncHandler.resync(connection.externalServer);
             }

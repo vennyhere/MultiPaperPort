@@ -1,5 +1,13 @@
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -340,6 +_,7 @@
+             this.world.serverLevelData.setSpawn(LevelData.RespawnData.of(this.world.dimension(), new BlockPos(x, y, z), yaw, pitch));
+ 
+             this.server.getServer().updateEffectiveRespawnData();
++            puregero.multipaper.externalserverprotocol.SpawnUpdatePacket.onSpawnChange(this.world); // MultiPaper
+             new SpawnChangeEvent(this, previousLocation).callEvent();
+             return true;
+         } catch (Exception e) {
 @@ -392,6 +_,18 @@
          return this.getChunkAt(block.getX() >> 4, block.getZ() >> 4);
      }
