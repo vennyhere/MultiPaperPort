@@ -1,5 +1,10 @@
 # Progress (2026-12-03)
 
+**Update 2026-12-03 12:20:** playing with two real accounts showed three bugs the automated clients had missed (position after
+`/server`, a kick when players on two servers chat, running particles that never stopped). They are fixed and covered by the new tests
+F29-F32 and the client checks `X-client`. The jars in `dist/` are this newer build. The numbers below are from the build before it: the
+complete run has to be repeated, and signed chat has to be confirmed by two real accounts.
+
 Overall completion: 100% of the 39 acceptance areas pass
 Build status: PASS
 Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 111 of the 149 (74%) verified by tests, 38 compared with upstream by hand only

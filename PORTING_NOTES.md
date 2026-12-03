@@ -105,6 +105,12 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - **Inventories.** When two servers change the same slot at once, the merged result is sent back to the other server.
 - **Items and experience orbs.** A server ignores updates from other servers for items it owns. Old updates could undo a merge.
 - **Pistons.** `PistonMoveBlockStartPacket`/`EndPacket` keep the moved blocks when the ownership changes during the move.
+- **Switching servers.** The Master is told that a player left only after all their data is stored, and the next server waits for that
+  (`MultiPaper.waitForPlayerConnect`) before it loads them.
+- **Chat** for a player of another server is sent as a `PlayerChatMessagePacket`; the player's own server numbers and packs it. Since 1.21.5
+  clients disconnect when the numbers have a gap. This replaces upstream's `AddPendingMessagePacket`.
+- **Entity data** that returns to its default is sent to players as well, and another server cannot change sprinting, sneaking, swimming
+  and gliding of a player.
 - **Signs** use the chunk of the sign, not of the player, to find the server that must handle the edit.
 - **Points of interest**: whether a section is part of a village is updated when another server's villager claims a job site.
 - **File sync** compares paths with forward slashes, it never matched a directory on Windows.
