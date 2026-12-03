@@ -26,6 +26,11 @@ public class MPTest extends JavaPlugin implements Listener {
     @EventHandler public void on(puregero.multipaper.event.player.PlayerLeaveExternalServerEvent e) { count("extleave"); }
     @EventHandler public void on(ProjectileHitEvent e) { count("hit:" + e.getEntity().getType()); }
 
+    // A server that lags right after a piston has moved
+    private int pistonLag = 0; private boolean pistonMoved = false;
+    @EventHandler public void on(org.bukkit.event.block.BlockPistonExtendEvent e) { pistonMoved = true; }
+    @EventHandler public void on(com.destroystokyo.paper.event.server.ServerTickEndEvent e) throws InterruptedException { if (pistonMoved && pistonLag > 0) Thread.sleep(pistonLag); pistonMoved = false; }
+
     private static int total(Inventory inv, Material m) {
         int n = 0;
         for (ItemStack i : inv.getContents()) if (i != null && i.getType() == m) n += i.getAmount();
@@ -143,6 +148,7 @@ public class MPTest extends JavaPlugin implements Listener {
                 Object type = level.getClass().getMethod("getPoiManager").invoke(level).getClass().getMethod("getType", bp).invoke(level.getClass().getMethod("getPoiManager").invoke(level), pos);
                 return "type=" + (((Optional<?>) type).isPresent() ? "present" : "none") + ";village=" + level.getClass().getMethod("isVillage", bp).invoke(level, pos);
             }
+            case "pistonlag": pistonLag = Integer.parseInt(a[2]); return "ok=1";
             case "eid": return "id=" + tagged(a[2]).getEntityId() + ";uuid=" + tagged(a[2]).getUniqueId();
             case "vel": tagged(a[2]).setVelocity(new org.bukkit.util.Vector(d(a[3]), d(a[4]), d(a[5]))); return "ok=1";
             case "etp": { Entity e = tagged(a[2]); return "ok=" + e.teleport(new Location(e.getWorld(), d(a[3]), d(a[4]), d(a[5]))); }

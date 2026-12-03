@@ -267,12 +267,14 @@ async function setup() {
         await cmd(S1, `fill ${BX - 7} ${Y + 1} ${z} ${BX - 1} ${Y + 1} ${z} minecraft:air`); await cmd(S2, `fill ${BX} ${Y + 1} ${z} ${BX + 4} ${Y + 1} ${z} minecraft:air`);
         const pz = BZ - 8; await cmd(S1, `setblock ${BX - 1} ${Y + 1} ${pz} minecraft:sticky_piston[facing=east]`, /Changed/); await cmd(S2, `setblock ${BX} ${Y + 1} ${pz} minecraft:gold_block`, /Changed/); await sleep(500);
         const at = async (x) => (await both((s) => block(s, x, Y + 1, pz))).map((q) => q.type).join();
-        for (let i = 0; i < 5; i++) { await resetOwners();
+        const rounds = Number(args.rounds || 8); for (let i = 0; i < rounds; i++) { await resetOwners(); await both((q) => probe(q, `pistonlag ${i < 5 ? 0 : 50 * (i % 9)}`)); const far = i > 4 && i % 2 === 1; if (far) { await cmd(S1, `gamemode spectator ${a.username}`); await tp(S1, a.username, BX - 8 - 96, 130, BZ + 8); await sleep(3000); } /* server1 doesn't tick the chunk of the head then, and doesn't take it over */ // the last rounds with a server that lags right after the piston has moved
             await cmd(S1, `setblock ${BX - 2} ${Y + 1} ${pz} minecraft:redstone_block`, /Changed/); assert(await until(async () => await at(BX + 1) === 'GOLD_BLOCK,GOLD_BLOCK' && await at(BX) === 'PISTON_HEAD,PISTON_HEAD', 8000), `round ${i}: extend gave ${await at(BX)} ${await at(BX + 1)}`);
             await cmd(S1, `setblock ${BX - 2} ${Y + 1} ${pz} minecraft:air`, /Changed/); assert(await until(async () => await at(BX) === 'GOLD_BLOCK,GOLD_BLOCK' && await at(BX + 1) === 'AIR,AIR', 8000), `round ${i}: retract gave ${await at(BX)} ${await at(BX + 1)}`);
+            if (far) { await home(); await cmd(S1, `gamemode survival ${a.username}`); }
         }
+        await both((q) => probe(q, 'pistonlag 0'));
         await cmd(S1, `fill ${BX - 2} ${Y + 1} ${pz} ${BX - 1} ${Y + 1} ${pz} minecraft:air`); await cmd(S2, `fill ${BX} ${Y + 1} ${pz} ${BX + 2} ${Y + 1} ${pz} minecraft:air`); await both((s) => cmd(s, 'kill @e[type=item]'));
-        return '5 lamp cycles through a repeater and 5 sticky piston cycles, no lost or duplicated blocks';
+        return `5 lamp cycles through a repeater and ${rounds} sticky piston cycles (${rounds - 5} with lag spikes), no lost or duplicated blocks`;
     });
 
     await T('M14', 'Hoppers move items across the border without loss', async () => {

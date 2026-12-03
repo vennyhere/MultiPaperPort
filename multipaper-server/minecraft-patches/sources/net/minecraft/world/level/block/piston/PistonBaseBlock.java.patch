@@ -1,5 +1,20 @@
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
+@@ -177,6 +_,14 @@
+             }
+ 
+             level.setBlock(pos, blockState, Block.UPDATE_ALL | Block.UPDATE_MOVE_BY_PISTON);
++            // MultiPaper start - the server that has the head removes it if this piston isn't extended yet when the head arrives
++            if (level instanceof ServerLevel serverLevel && puregero.multipaper.MultiPaper.isChunkExternal(serverLevel, pos.relative(direction))) {
++                net.minecraft.world.level.chunk.LevelChunk chunk = serverLevel.getChunkIfLoaded(pos);
++                if (chunk != null && chunk.moonrise$getChunkHolder() != null) {
++                    chunk.moonrise$getChunkHolder().vanillaChunkHolder.broadcastChangesToOtherServers(chunk);
++                }
++            }
++            // MultiPaper end
+             level.playSound(null, pos, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, level.random.nextFloat() * 0.25F + 0.6F);
+             level.gameEvent(GameEvent.BLOCK_ACTIVATE, pos, GameEvent.Context.of(blockState));
+         } else if (id == 1 || id == 2) {
 @@ -367,6 +_,14 @@
                  blockStates[i++] = blockState1;
              }
@@ -39,11 +54,16 @@
                  // Paper end - fix a variety of piston desync dupes
                  blockStates[i++] = blockState1;
              }
-@@ -404,6 +_,7 @@
+@@ -404,6 +_,12 @@
                  map.remove(blockPos);
                  level.setBlock(blockPos, blockState1, Block.UPDATE_NONE | Block.UPDATE_MOVE_BY_PISTON);
                  level.setBlockEntity(MovingPistonBlock.newMovingBlockEntity(blockPos, blockState1, blockState3, facing, true, true));
-+                if (level instanceof ServerLevel serverLevel) serverLevel.getChunkSource().blockChanged(blockPos); // MultiPaper
++                // MultiPaper start
++                if (level instanceof ServerLevel serverLevel) {
++                    serverLevel.getChunkSource().blockChanged(blockPos);
++                    if (toPush.contains(blockPos) && puregero.multipaper.MultiPaper.isChunkExternal(serverLevel, blockPos)) puregero.multipaper.externalserverprotocol.PistonMoveBlockStartPacket.onHeadPlaced(serverLevel, blockPos);
++                }
++                // MultiPaper end
              }
  
              BlockState blockState4 = Blocks.AIR.defaultBlockState();

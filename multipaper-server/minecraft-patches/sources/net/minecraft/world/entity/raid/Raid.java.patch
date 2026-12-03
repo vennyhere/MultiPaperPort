@@ -9,7 +9,7 @@
          this.ticksActive = ticksActive;
          this.raidOmenLevel = raidOmenLevel;
          this.groupsSpawned = groupsSpawned;
-@@ -276,13 +_,35 @@
+@@ -276,13 +_,39 @@
          this.active = false;
          this.raidEvent.removeAllPlayers();
          this.status = Raid.RaidStatus.STOPPED;
@@ -34,6 +34,10 @@
 +        this.heroesOfTheVillage.clear();
 +        this.heroesOfTheVillage.addAll(other.heroesOfTheVillage);
 +        this.updateBossbar();
++        if (this.isStopped()) { // Another server can stop a raid that we tick, for example with the difficulty
++            this.active = false;
++            this.raidEvent.removeAllPlayers();
++        }
 +    }
 +    // MultiPaper end
  

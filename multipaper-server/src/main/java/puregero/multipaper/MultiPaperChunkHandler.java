@@ -243,6 +243,10 @@ public class MultiPaperChunkHandler {
     }
 
     private static void setBlock(LevelChunk chunk, BlockPos pos, BlockState blockState) {
+        if (puregero.multipaper.externalserverprotocol.PistonMoveBlockStartPacket.shouldKeepHead((ServerLevel) chunk.getLevel(), pos, blockState)) {
+            return;
+        }
+
         BlockState oldState = chunk.setBlockState(pos, blockState, EXTERNAL_UPDATE_FLAGS);
         chunk.level.getChunkSource().blockChanged(pos); // also queues the chunk for broadcasting
 

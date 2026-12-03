@@ -1,6 +1,7 @@
 package puregero.multipaper.externalserverprotocol;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -21,11 +22,43 @@ import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.block.Block;
 import puregero.multipaper.ExternalServer;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public class PistonMoveBlockStartPacket extends ExternalServerPacket {
 
     private static final Logger LOGGER = LogManager.getLogger(PistonMoveBlockStartPacket.class.getSimpleName());
+
+    private static final long HEAD_TIMEOUT_MS = 5000;
+    private static final Map<GlobalPos, Long> PLACED_HEADS = new HashMap<>(); // Only used on the main thread
+
+    /**
+     * We've put the piston's head where the other server's block was. The other server doesn't know that yet: it's going to tell
+     * us that its block has been moved away and that there's air now, which must not remove the head.
+     */
+    public static void onHeadPlaced(ServerLevel level, BlockPos pos) {
+        long now = System.currentTimeMillis();
+        PLACED_HEADS.values().removeIf(time -> now - time > HEAD_TIMEOUT_MS);
+        PLACED_HEADS.put(GlobalPos.of(level.dimension(), pos.immutable()), now);
+    }
+
+    public static boolean shouldKeepHead(ServerLevel level, BlockPos pos, BlockState newState) {
+        if (PLACED_HEADS.isEmpty() || !newState.isAir()) {
+            return false;
+        }
+
+        // It may say so twice if it loses the ownership of the chunk at that moment
+        GlobalPos globalPos = GlobalPos.of(level.dimension(), pos);
+        Long placed = PLACED_HEADS.get(globalPos);
+        BlockState currentState = level.getBlockState(pos);
+        if (placed != null && System.currentTimeMillis() - placed <= HEAD_TIMEOUT_MS && (currentState.is(Blocks.MOVING_PISTON) || currentState.is(Blocks.PISTON_HEAD))) {
+            return true;
+        }
+
+        PLACED_HEADS.remove(globalPos);
+        return false;
+    }
 
     public static void startBlockMove(ServerLevel level, BlockPos from, BlockPos to, Direction pistonDir, boolean retract) {
         startBlockMove(level, from, to, pistonDir, retract, null);

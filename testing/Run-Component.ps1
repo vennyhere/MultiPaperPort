@@ -27,6 +27,16 @@ $psi.RedirectStandardError = $true
 $consoleLog = Join-Path $c.Dir 'console.log'
 $proc = [System.Diagnostics.Process]::Start($psi)
 Set-Content -Path (Get-ComponentPidFile $Name) -Value $proc.Id -Encoding ascii
+
+# Windows 11 moves hidden processes to the slow efficiency cores of newer Intel processors while somebody uses the PC. Turn that off.
+try {
+    Add-Type -Namespace MultiPaper -Name Power -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct State { public uint Version, ControlMask, StateMask; }
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetProcessInformation(IntPtr process, int infoClass, ref State state, int size);
+public static bool DisableThrottling(IntPtr process) { State s = new State { Version = 1, ControlMask = 1, StateMask = 0 }; return SetProcessInformation(process, 4, ref s, 12); }
+'@
+    if (-not [MultiPaper.Power]::DisableThrottling($proc.Handle)) { Write-Warning 'could not turn off power throttling' }
+} catch { } # not supported by this Windows version
 Set-Content -Path (Get-SupervisorPidFile $Name) -Value $PID -Encoding ascii
 
 # Copy stdout/stderr to console.log without blocking the command loop

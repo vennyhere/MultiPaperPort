@@ -105,6 +105,9 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - **Inventories.** When two servers change the same slot at once, the merged result is sent back to the other server.
 - **Items and experience orbs.** A server ignores updates from other servers for items it owns. Old updates could undo a merge.
 - **Pistons.** `PistonMoveBlockStartPacket`/`EndPacket` keep the moved blocks when the ownership changes during the move.
+  The head that a piston puts where another server's block was stays: the other server's "there's air now" arrives later and used to
+  remove it (`shouldKeepHead`).
+- **Raids** that another server stops (difficulty, game rule) also remove their boss bar from the players.
 - **Switching servers.** The Master is told that a player left only after all their data is stored, and the next server waits for that
   (`MultiPaper.waitForPlayerConnect`) before it loads them.
 - **Chat** for a player of another server is sent as a `PlayerChatMessagePacket`; the player's own server numbers and packs it. Since 1.21.5

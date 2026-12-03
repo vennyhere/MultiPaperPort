@@ -66,6 +66,8 @@ names as in `multipaper.yml`.
 
 ## Good to know
 
+- Windows 11 on processors with performance and efficiency cores: Windows can move servers without a visible window to the slow
+  cores, new terrain then loads two to three times slower. `testing/Run-Component.ps1` shows how to turn that off for a process.
 - A redstone machine that spans chunks of two servers is moved to one server when it runs. This costs a round trip to the Master the
   first time. It is how MultiPaper keeps the machine exact.
 - The Master is the one part that cannot be doubled: while it is away, all servers pause. Put it on the most reliable machine.
