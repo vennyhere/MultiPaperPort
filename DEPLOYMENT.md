@@ -65,7 +65,6 @@ names as in `multipaper.yml`.
 These are the same as in upstream MultiPaper 1.20.1, unless noted otherwise.
 
 - `/tick` (freeze, rate, step) only affects the server it is run on. It did not exist in 1.20.1.
-- Arrow piercing is disabled, upstream does this to prevent crashes.
 - Revoking an advancement, or setting a statistic to a fixed value with a plugin, is not sent to other servers. Granting an
   advancement is, and statistics are added up every 10 seconds.
 - A plugin's `setVelocity` on a mob that another server owns has no effect. Teleporting, damaging and killing it works.

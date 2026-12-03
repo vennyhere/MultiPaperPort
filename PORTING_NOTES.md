@@ -113,6 +113,15 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
   and gliding of a player.
 - **Projectiles** that hit a player or mob of another server are handled by the server where they fly. Upstream forwards the hit but
   still runs the rest of `onHit`, so potions, wind charges and fireballs went off on both servers. Only arrows and tridents are forwarded.
+- **Arrows and tridents** hitting an entity of another server wait until that server has answered (`ProjectileHitResultPacket`). Upstream
+  let them fly on through the target. The hit is sent after the full entity if the arrow has just crossed the border.
+- **Piercing** works again. Upstream disabled it because of an endless loop: the second hit of an arrow returned without remembering
+  the entity. The pierced entities are sent along when an arrow changes servers.
+- **Positions of entities between servers** are absolute (`ClientboundEntityPositionSyncPacket`). Relative moves were added to a copy that
+  had been moved in the meantime, which put it several blocks off for up to 20 seconds.
+- **Projectiles, items, orbs, TNT and falling blocks of another server** are sent to players when an update arrives, not again every 10 or
+  20 ticks. The old position made arrows jump back by up to a second of flight (`isMovedByOtherServer`).
+
 - **Signs** use the chunk of the sign, not of the player, to find the server that must handle the edit.
 - **Points of interest**: whether a section is part of a village is updated when another server's villager claims a job site.
 - **File sync** compares paths with forward slashes, it never matched a directory on Windows.

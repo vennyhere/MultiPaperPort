@@ -1,5 +1,8 @@
 # Progress (2026-12-03)
 
+**Update 2026-12-03 14:30:** tridents and arrows between servers are fixed, piercing works (F36-F39). Gameplay suites on this build: 65 of 65
+passed, two of them after a mistake in the test was corrected. The complete run has not been repeated yet.
+
 **Update 2026-12-03 12:20:** playing with two real accounts showed three bugs the automated clients had missed (position after
 `/server`, a kick when players on two servers chat, running particles that never stopped). They are fixed and covered by the new tests
 F29-F32 and the client checks `X-client`. The jars in `dist/` are this newer build. The numbers below are from the build before it: the
