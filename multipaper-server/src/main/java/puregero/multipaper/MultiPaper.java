@@ -594,6 +594,7 @@ public class MultiPaper {
             }
         }
         getConnection().send(new UnlockChunkMessage(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ));
+        newChunkHolder.multiPaperOwnerChanges.incrementAndGet();
         newChunkHolder.externalOwner = null;
         newChunkHolder.hasExternalLockRequest = false;
     }

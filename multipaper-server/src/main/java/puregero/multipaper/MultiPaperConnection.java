@@ -330,11 +330,14 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
                     LOGGER.warn("Chunk " + message.cx + ", " + message.cz + " in world " + message.world + " is not a level chunk, but we own it and want to send tick list to " + server.getName());
                 }
             }
-            if (server != null && server.isMe()) {
-                // Wait a bit for extra data to arrive before ticking the chunk
-                newChunkHolder.externalOwner = null;
-                MultiPaper.runSync(() -> newChunkHolder.externalOwner = server);
-            } else if (server != null) {
+            final int change = newChunkHolder.multiPaperOwnerChanges.incrementAndGet();
+            if (server == null || server.isMe()) {
+                MultiPaper.runSync(() -> {
+                    if (newChunkHolder.multiPaperOwnerChanges.get() == change) { // The owner may have changed again
+                        newChunkHolder.externalOwner = server;
+                    }
+                });
+            } else {
                 newChunkHolder.externalOwner = server;
                 MultiPaper.runSync(() -> {
                     if (newChunkHolder.getCurrentChunk() instanceof LevelChunk levelChunk) {
@@ -342,8 +345,6 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
                         levelChunk.fluidTicks.removeIf(tick -> true);
                     }
                 });
-            } else {
-                newChunkHolder.externalOwner = null;
             }
             if (server != null && newChunkHolder.getCurrentChunk() != null && newChunkHolder.getCurrentChunk().getPersistedStatus() != ChunkStatus.FULL) {
                 // A server has locked the chunk, which means their chunk must be full.
