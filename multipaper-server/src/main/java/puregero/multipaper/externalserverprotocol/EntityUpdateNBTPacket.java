@@ -114,6 +114,7 @@ public class EntityUpdateNBTPacket extends ExternalServerPacket {
             puregero.multipaper.util.EntityNbt.load(entity, tag);
             if (entity.moonrise$getTrackedEntity() != null) {
                 entity.moonrise$getTrackedEntity().serverEntity.teleportDelay = 10000;
+                entity.needsSync = true;
             }
         }
 

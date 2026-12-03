@@ -1,10 +1,16 @@
 --- a/net/minecraft/world/entity/projectile/Projectile.java
 +++ b/net/minecraft/world/entity/projectile/Projectile.java
-@@ -43,6 +_,7 @@
+@@ -43,6 +_,13 @@
      public boolean leftOwner = false;
      private boolean leftOwnerChecked;
      public boolean hasBeenShot = false;
-+    private boolean hasHitEntity; // MultiPaper
++    public boolean hasHitEntity; // MultiPaper - another server is handling a hit, or has ignored it
++    // MultiPaper start - the hit is being handled by another server, stay where we are until it tells us what happened
++    public long multiPaperHitSentAt;
++    public boolean multiPaperIsWaitingForHit() {
++        return this.multiPaperHitSentAt != 0 && this.level().getGameTime() - this.multiPaperHitSentAt < 40;
++    }
++    // MultiPaper end
      private @Nullable Entity lastDeflectedBy;
      protected boolean hitCancelled = false; // CraftBukkit
  
@@ -17,7 +23,7 @@
          this.leftOwner = input.getBooleanOr("LeftOwner", false);
          this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
      }
-@@ -347,11 +_,30 @@
+@@ -347,11 +_,33 @@
      protected void onItemBreak(Item item) {
      }
  
@@ -34,13 +40,16 @@
 +            // one: damage, effects and knockback are sent to the entity's server by themselves. Every server has its own fishing hook,
 +            // the one on the entity's server pulls it.
 +            if (this instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow) {
-+                if (this.hasHitEntity) {
-+                    return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
-+                }
-+                this.hasHitEntity = true;
 +                puregero.multipaper.ExternalServerConnection entityOwner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(entity);
 +                if (entityOwner != null) {
-+                    entityOwner.send(new puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket(this, entity, result.getLocation()));
++                    if (!((net.minecraft.world.entity.projectile.arrow.AbstractArrow) this).multiPaperAddPiercedEntity(entity) || this.hasHitEntity) {
++                        return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
++                    }
++                    this.hasHitEntity = true;
++                    // If we have just flown into the other server's area, it first has to get the full entity (see onChunkMove)
++                    puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket hitPacket = new puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket(this, entity, result.getLocation());
++                    puregero.multipaper.MultiPaper.runSync(() -> entityOwner.send(hitPacket));
++                    this.multiPaperHitSentAt = this.level().getGameTime();
 +                    return;
 +                }
 +            }

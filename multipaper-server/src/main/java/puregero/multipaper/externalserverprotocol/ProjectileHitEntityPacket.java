@@ -65,13 +65,9 @@ public class ProjectileHitEntityPacket extends ExternalServerPacket {
                 Projectile projectile = (Projectile) level.getEntity(uuid);
                 Entity entity = level.getEntity(entityUuid);
 
-                if (projectile == null) {
-                    LOGGER.warn("Tried to hit an entity with a projectile, but the projectile " + uuid + " is null");
-                    return;
-                }
-
-                if (entity == null) {
-                    LOGGER.warn("Tried to hit an entity with a projectile " + projectile + ", but the entity " + entityUuid + " is null");
+                if (projectile == null || entity == null) {
+                    LOGGER.warn("A projectile has hit an entity, but we don't have the " + (projectile == null ? "projectile " + uuid : "entity " + entityUuid));
+                    connection.send(new ProjectileHitResultPacket(world, uuid, null));
                     return;
                 }
 
@@ -79,6 +75,11 @@ public class ProjectileHitEntityPacket extends ExternalServerPacket {
                 projectile.setPos(position);
                 projectile.setDeltaMovement(movement);
                 projectile.onHit0(new EntityHitResult(entity, location));
+                projectile.hasHitEntity = false;
+                projectile.needsSync = true;
+                if (!projectile.isRemoved()) {
+                    connection.send(new ProjectileHitResultPacket(world, uuid, projectile));
+                }
             }
         });
     }

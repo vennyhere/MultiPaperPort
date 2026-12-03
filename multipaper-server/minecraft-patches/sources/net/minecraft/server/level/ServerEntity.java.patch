@@ -23,6 +23,18 @@
      private final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers; // Paper
  
      public ServerEntity(ServerLevel level, Entity entity, int updateInterval, boolean trackDelta, ServerEntity.Synchronizer synchronizer, final Set<net.minecraft.server.network.ServerPlayerConnection> trackedPlayers) { // Paper
+@@ -95,6 +_,11 @@
+     // Paper end - fix desync when a player is added to the tracker
+ 
+     public void sendChanges() {
++        // MultiPaper start - another server handles the hit of this projectile, it already knows better where it goes
++        if (this.entity instanceof net.minecraft.world.entity.projectile.Projectile projectile && projectile.multiPaperIsWaitingForHit()) {
++            return;
++        }
++        // MultiPaper end
+         // Paper start - optimise collisions
+         if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this.entity).moonrise$isHardColliding()) {
+             this.teleportDelay = 9999;
 @@ -116,6 +_,16 @@
              this.lastPassengers = passengers;
          }
@@ -45,7 +57,7 @@
          }
  
 -        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty()) { // Paper - fix desync when a player is added to the tracker
-+        if (this.forceStateResync || this.tickCount % this.updateInterval == 0 || this.entity.needsSync || this.entity.getEntityData().isDirty() || this.entity.sendChangesThisTick) { // MultiPaper // Paper - fix desync when a player is added to the tracker
++        if (this.forceStateResync || (this.tickCount % this.updateInterval == 0 && !(this.updateInterval >= 10 && puregero.multipaper.MultiPaperEntitiesHandler.isMovedByOtherServer(this.entity))) || this.entity.needsSync || this.entity.getEntityData().isDirty() || this.entity.sendChangesThisTick) { // MultiPaper // Paper - fix desync when a player is added to the tracker
              byte b = Mth.packDegrees(this.entity.getYRot());
              byte b1 = Mth.packDegrees(this.entity.getXRot());
              boolean flag = Math.abs(b - this.lastSentYRot) >= 1 || Math.abs(b1 - this.lastSentXRot) >= 1;

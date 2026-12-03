@@ -80,6 +80,10 @@ public class MultiPaperEntitiesHandler {
      *         by another server.
      */
     public static boolean tickEntity(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.projectile.Projectile projectile && projectile.multiPaperIsWaitingForHit()) {
+            return false;
+        }
+
         if (MultiPaper.isRealPlayer(getControllingPassenger(entity))) {
             return true;
         }
@@ -204,7 +208,7 @@ public class MultiPaperEntitiesHandler {
             VecDeltaCodec vecDeltaCodec = new VecDeltaCodec();
             vecDeltaCodec.setBase(entity.position());
             Vec3 vector = vecDeltaCodec.decode(moveEntityPacket.getXa(), moveEntityPacket.getYa(), moveEntityPacket.getZa());
-            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(new BlockPos((int) vector.x, (int) vector.y, (int) vector.z)))) {
+            if (!(entity instanceof ServerPlayer) && !((ServerLevel) entity.level()).moonrise$getEntityLookup().isChunkLoaded(new ChunkPos(BlockPos.containing(vector)))) {
                 setRemovedRecursive(entity);
                 return;
             }
@@ -237,8 +241,10 @@ public class MultiPaperEntitiesHandler {
             entity.snapTo(pos.x, pos.y, pos.z, positionSyncPacket.values().yRot(), positionSyncPacket.values().xRot());
             entity.setDeltaMovement(positionSyncPacket.values().deltaMovement());
             entity.onGround = positionSyncPacket.onGround();
+            sendToOwnPlayersNow(entity);
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
             entity.setDeltaMovement(setEntityMotionPacket.getMovement());
+            sendToOwnPlayersNow(entity);
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot());
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -397,6 +403,28 @@ public class MultiPaperEntitiesHandler {
         return result;
     }
 
+    /**
+     * Arrows and other projectiles only send their position every 10 or 20 ticks, the clients calculate the rest. If we waited for
+     * our own next turn, our players would get a position that's up to a second old, and see the arrow jump back.
+     */
+    private static void sendToOwnPlayersNow(Entity entity) {
+        if (!(entity instanceof ServerPlayer)) {
+            entity.needsSync = true;
+        }
+    }
+
+    /**
+     * Arrows, items and other entities that clients move by themselves between two updates. Our copy only has the position of the last
+     * update from the server that ticks the entity. It's sent when it arrives, sending it again later would move the entity back.
+     */
+    public static boolean isMovedByOtherServer(Entity entity) {
+        return (entity instanceof net.minecraft.world.entity.projectile.Projectile || entity instanceof net.minecraft.world.entity.item.ItemEntity
+                || entity instanceof net.minecraft.world.entity.ExperienceOrb || entity instanceof net.minecraft.world.entity.item.PrimedTnt
+                || entity instanceof net.minecraft.world.entity.item.FallingBlockEntity)
+                && shouldSyncEntity(entity)
+                && MultiPaper.isChunkExternal((ServerLevel) entity.level(), entity.blockPosition());
+    }
+
     public static boolean shouldSyncEntity(Entity entity) {
         return !entity.isFake() && (entity.shouldBeSaved() || entity instanceof LightningBolt || entity instanceof LeashFenceKnotEntity);
     }
@@ -450,8 +478,12 @@ public class MultiPaperEntitiesHandler {
             return;
         }
 
+        // A position is relative to the previous one that was sent. The other server may have moved its copy in the meantime (a hit,
+        // a full update), and would add the movement to that. Always tell it where the entity really is
+        final Packet<?> finalPacket = packet instanceof ClientboundMoveEntityPacket moveEntityPacket && moveEntityPacket.hasPosition() && !(entity instanceof ServerPlayer)
+                ? net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket.of(entity) : packet;
         if (newChunkHolder != null) {
-            MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdatePacket(entity, packet));
+            MultiPaper.broadcastPacketToExternalServers(newChunkHolder.externalEntitiesSubscribers, () -> new EntityUpdatePacket(entity, finalPacket));
         } else {
             LOGGER.warn("onEntityUpdate was called for an unloaded chunk " + entity);
         }
