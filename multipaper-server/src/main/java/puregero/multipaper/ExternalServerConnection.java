@@ -54,7 +54,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     private final ArrayDeque<SequencedPacket> unconfirmed = new ArrayDeque<>(); // Written to the channel, but not yet confirmed by the other server
     private final ArrayDeque<SequencedPacket> waiting = new ArrayDeque<>(); // Waiting for the channel to become available
     private long confirmedPackets = 0; // Number of packets removed from unconfirmed
-    private boolean linkUp = false;
+    private volatile boolean linkUp = false;
     private final Object receiveLock = new Object();
     private long receivedPackets = 0;
     private long lastAck = 0;
@@ -69,6 +69,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     private static final Queue<List<ExternalPlayer>> externalPlayerListPool = new LinkedList<>();
     private final HashMap<Packet<?>, List<ExternalPlayer>> packetsToSend = new LinkedHashMap<>();
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> chunkCallbacks = new ConcurrentHashMap<>();
+    private final Set<CompletableFuture<DataInputStream>> pendingReads = ConcurrentHashMap.newKeySet();
     public long lastPacketSent = 0;
     public long lastPacketReceived = 0;
     public final ConcurrentHashMap<ChunkKey, Consumer<DataInputStream>> entitiesCallbacks = new ConcurrentHashMap<>();
@@ -243,6 +244,28 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
      */
     public boolean isOpen() {
         return !terminated && channel != null && (channel.isOpen() || linkLostAt != 0);
+    }
+
+    public boolean isLinkUp() {
+        return linkUp;
+    }
+
+    /**
+     * A chunk or its entities have been requested from the other server. If it's gone it never answers, the read has to
+     * be tried again then: the master knows who has the chunk now
+     */
+    public void addPendingRead(CompletableFuture<DataInputStream> read) {
+        pendingReads.add(read);
+        read.whenComplete((in, throwable) -> pendingReads.remove(read));
+        if (terminated) {
+            read.completeExceptionally(new ServerGoneException());
+        }
+    }
+
+    public static class ServerGoneException extends RuntimeException {
+        public ServerGoneException() {
+            super("The server that had the chunk is gone");
+        }
     }
 
     public void send(ExternalServerPacket packet) {
@@ -499,6 +522,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         nanoTime = 0;
         if (sessionId != null) SESSIONS.remove(sessionId, this);
         if (keepAliveTask != null) keepAliveTask.cancel(false);
+        pendingReads.forEach(read -> read.completeExceptionally(new ServerGoneException()));
         if (channel != null) channel.close();
         if (externalServer != null) {
             LOGGER.info("External server " + externalServer.getName() + " has disconnected");

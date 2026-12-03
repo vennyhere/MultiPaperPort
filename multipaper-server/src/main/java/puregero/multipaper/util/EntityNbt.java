@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Leashable;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import org.slf4j.Logger;
@@ -51,8 +50,8 @@ public final class EntityNbt {
      * Replacement for Mob#restoreLeashFromSave, leashes are now restored from the Leashable leash data
      */
     public static void restoreLeash(Entity entity) {
-        if (entity instanceof Mob mob && mob.getLeashData() != null) {
-            Leashable.restoreLeashFromSave(mob, mob.getLeashData());
+        if (entity instanceof Leashable leashable && leashable.getLeashData() != null) {
+            Leashable.restoreLeashFromSave((Entity & Leashable) entity, leashable.getLeashData());
         }
     }
 }

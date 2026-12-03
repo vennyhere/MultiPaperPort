@@ -433,7 +433,13 @@ public class MultiPaper {
                 if (server.getConnection() == null) {
                     // Don't throw the exception as that will cause the chunk to get corrupted and regenerate, losing data. Instead, allow the chunk loader to naturally timeout and try again.
                     new Exception("Tried to request a chunk " + world + "," + path + "," + cx + "," + cz + " from " + chunkLoadedOnAnotherServerMessage.server + ", but we are not connected to them!").printStackTrace();
-                } else if (path.equals("region")) {
+                    return future;
+                }
+                server.getConnection().addPendingRead(future);
+                if (future.isDone()) {
+                    return future;
+                }
+                if (path.equals("region")) {
                     server.getConnection().requestChunk(world, cx, cz, inputStream -> {
                         RequestChunkPacket.blocker = null;
                         future.complete(inputStream);
@@ -457,6 +463,10 @@ public class MultiPaper {
             return readRegionFileAsync(world, path, cx, cz).get(20, TimeUnit.SECONDS);
         } catch (TimeoutException timeoutException) {
             LOGGER.warn("Timed out reading " + world + "," + path + "," + cx + "," + cz + ", retrying...");
+            return readRegionFile(world, path, cx, cz);
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (!(e.getCause() instanceof ExternalServerConnection.ServerGoneException)) throw new RuntimeException(e);
+            java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(500));
             return readRegionFile(world, path, cx, cz);
         } catch (Exception e) {
             throw new RuntimeException(e);

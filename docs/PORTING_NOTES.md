@@ -152,6 +152,13 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - **File sync** compares paths with forward slashes, it never matched a directory on Windows.
 - **Static "I'm applying an update" flags** are reset in `finally` blocks, an exception could switch off syncing for good.
 - **Master**: the proxy address is optional (`[address:]port`), concurrent maps for subscriptions.
+- Two servers without a connection to each other took over each other's chunks when a contraption ran across the border, although their
+  copy was outdated: changes made in the meantime were lost. A server now only takes over chunks of servers it is connected to (C09).
+- Chunk reads that were waiting for a server that crashed are tried again as soon as it is known to be gone, not after 20 seconds. They
+  blocked other chunks, so the main thread of the remaining server could stand still for that long.
+- Removing a lead on one server left invalid leash data on the others, which made saving the animal fail there. Boats, which can be leashed
+  since 1.21.6, threw an exception instead of being synced (F12).
+- An item that crossed a chunk border and was merged into another one in the same tick was sent as an empty entity.
 
 ## Test tools
 See `D:\Serversd\Servers\README.md`. `tools/audit.py` (symbol coverage of upstream hunks), `tools/parity.py` (generates

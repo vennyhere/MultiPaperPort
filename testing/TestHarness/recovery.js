@@ -8,7 +8,8 @@ const { execFileSync } = require('child_process');
 const { ROOT, sleep, args, log, cmd, probe, createBot, until, test, finish, assert, invCount, logFile } = require('./lib');
 const S1 = 'Server1', S2 = 'Server2', W = 'world', BX = 30000, BZ = 31200, Y = 100, BC = BX / 16, ZC = BZ / 16;
 const both = (fn) => Promise.all([fn(S1), fn(S2)]);
-const start = (n) => execFileSync('pwsh', ['-ExecutionPolicy', 'Bypass', '-NoProfile', '-File', path.join(ROOT, 'Start-All.ps1'), '-Only', n], { stdio: 'ignore', env: process.env });
+// Not execFileSync: the players have to answer the server while another one starts
+const start = (n) => new Promise((resolve, reject) => require('child_process').execFile('pwsh', ['-ExecutionPolicy', 'Bypass', '-NoProfile', '-File', path.join(ROOT, 'Start-All.ps1'), '-Only', n], { env: process.env }, (e) => (e ? reject(e) : resolve())));
 const pidOf = (n) => Number(fs.readFileSync(path.join(ROOT, '.run', `${n}.java.pid`), 'utf8'));
 async function kill(n, exitCommand) {
     const pid = pidOf(n);
@@ -59,7 +60,7 @@ async function syncWorks(tag) {
 async function masterOutage(how) {
     const c = [count(S1, /Connected to \//g), count(S2, /Connected to \//g)];
     await how();
-    start('Master');
+    await start('Master');
     assert(await until(() => count(S1, /Connected to \//g) > c[0] && count(S2, /Connected to \//g) > c[1], 60000), 'servers did not reconnect');
     await sleep(4000);
     const owners = async () => (await both(async (s) => `${(await probe(s, `owner ${W} ${BC - 1} ${ZC}`)).owner}/${(await probe(s, `owner ${W} ${BC} ${ZC}`)).owner}`));
@@ -113,7 +114,7 @@ async function masterOutage(how) {
         const state = async (s) => { const w = await probe(s, `winfo ${W}`); return [w.raining, w.sleeping, w.difficulty, w.border, w.spawn, w.respawnworld].join(' '); };
         const old = (await probe(S1, `winfo ${W}`)).spawn.split(',').slice(1).join(' ');
         for (const c of ['weather rain', 'gamerule minecraft:players_sleeping_percentage 37', 'difficulty hard', 'worldborder damage amount 0.5', 'worldborder set 500000', 'setworldspawn 50 90 60', `forceload add ${BX + 3200} ${BZ}`, 'stopwatch create mpt:rec']) await cmd(S1, c);
-        start('Server2');
+        await start('Server2');
         assert(await until(() => count(S2, /Connected to external server server1/g) > 0, 60000), 'not connected to server1');
         assert(await until(() => fs.readFileSync(path.join(ROOT, S2, 'logs', 'latest.log'), 'utf8').includes('Done ('), 60000, 500), 'server2 is not up'); await sleep(1500);
         const expected = await state(S1); assert(/^true 37 HARD 500000\.0,0.5,/.test(expected), `server1 has ${expected}`);
@@ -174,10 +175,14 @@ async function masterOutage(how) {
         for (const [s, x, t] of [[S1, BX - 12.5, 'rs1'], [S2, BX + 12.5, 'rs2']]) for (let i = 0; i < 4; i++) await cmd(s, `summon minecraft:armor_stand ${x} ${Y + 1} ${BZ + 2.5 + i} {Tags:["${t}","n${i}"]}`, /Summoned/);
         await cmd(S1, `setblock ${BX - 3} ${Y + 1} ${BZ + 10} minecraft:chest{Items:[{Slot:4b,id:"minecraft:diamond",count:10}]}`); await cmd(S2, `setblock ${BX + 5} ${Y + 1} ${BZ + 10} minecraft:chest{Items:[{Slot:4b,id:"minecraft:diamond",count:10}]}`);
         await sleep(1500); for (const t of ['rs1', 'rs2']) assert((await both((s) => probe(s, `ents ${t}`))).every((q) => q.count === '4'), `${t} are not on both servers`);
+        const owners = () => both(async (s) => `${(await probe(s, `owner ${W} ${BC - 1} ${ZC}`)).owner}/${(await probe(s, `owner ${W} ${BC} ${ZC}`)).owner}`), held0 = await owners();
         const g0 = gone(), u0 = up();
         await ctl('block?on=1&port=25566,25567'); await ctl('drop?port=25566,25567');
         let n = 0; const busy = setInterval(() => { for (const [s, x] of [[S1, BX - 16], [S2, BX]]) { const f = n++; cmd(s, `fill ${x} ${Y + 10} ${BZ} ${x + 15} ${Y + 10} ${BZ + 15} minecraft:${f % 4 < 2 ? 'glass' : 'air'}`); } }, 500);
         const ok = await until(() => { const g = gone(); return g[0] > g0[0] && g[1] > g0[1]; }, 150000, 500); clearInterval(busy); assert(ok, 'the servers never gave up');
+        // Scheduled ticks on both sides of the border: a server takes over the chunks of such a contraption, but not while its copy of them is outdated
+        await cmd(S1, `fill ${BX - 1} ${Y + 1} ${BZ + 6} ${BX} ${Y + 1} ${BZ + 6} minecraft:gravel`); await cmd(S2, `fill ${BX - 1} ${Y + 1} ${BZ + 7} ${BX} ${Y + 1} ${BZ + 7} minecraft:gravel`); await sleep(1500);
+        const held = await owners(); assert(held.join() === held0.join(), `owners changed without a connection: ${held0} before, ${held} after`);
         // Changes that only one server knows about. The version of the server that owns the chunk is the one that stays
         const ownerOf = async (c) => ((await probe(S1, `owner ${W} ${c} ${ZC}`)).owner !== 'local' && (await probe(S2, `owner ${W} ${c} ${ZC}`)).owner === 'local' ? S2 : S1), west = await ownerOf(BC - 1), east = await ownerOf(BC);
         for (let i = 0; i < 40; i++) for (const [s, x] of [[west, BX - 14], [east, BX + 2]]) await cmd(s, `setblock ${x + (i % 10)} ${Y + 5 + Math.floor(i / 10)} ${BZ + 3} minecraft:${['orange', 'pink', 'cyan'][i % 3]}_wool`);

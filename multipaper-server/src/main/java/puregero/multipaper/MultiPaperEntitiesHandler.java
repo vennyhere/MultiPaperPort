@@ -146,7 +146,11 @@ public class MultiPaperEntitiesHandler {
                 // Leaving our jurisdiction, do a full entity update to ensure the new external server has all the required info
                 if (!(entity instanceof ServerPlayer)) { // Ignore players as they aren't ticked by the new external server
                     onEntityUnlock(entity);
-                    MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity)));
+                    MultiPaper.runSync(() -> {
+                        if (entity.getRemovalReason() == null || entity.getRemovalReason().shouldSave()) { // An item may have been merged into another one in the meantime
+                            MultiPaper.broadcastPacketToExternalServers(chunkTo.moonrise$getChunkHolder().externalEntitiesSubscribers, () -> new EntityUpdateNBTPacket(entity));
+                        }
+                    });
                     if (entity instanceof Mob mob) {
                         MultiPaper.runSync(() -> {
                             BlockPos goal = mob.getNavigation().getTargetPos();
@@ -345,10 +349,12 @@ public class MultiPaperEntitiesHandler {
                 modifyingPassengers = false;
             }
         } else if (packet instanceof ClientboundSetEntityLinkPacket setEntityLinkPacket) {
+            net.minecraft.world.entity.Leashable leashable = (net.minecraft.world.entity.Leashable) entity; // Also boats since 1.21.6
             if (entities.length == 0) {
-                ((Mob) entity).setLeashedTo(null, true);
+                leashable.removeLeash();
+                leashable.setLeashData(null); // Leash data without a holder can't be saved, and the entity wouldn't be either
             } else {
-                ((Mob) entity).setLeashedTo(entities[0], true);
+                leashable.setLeashedTo(entities[0], true);
             }
         } else if (packet instanceof ClientboundTakeItemEntityPacket takeItemEntityPacket) {
             takingItem = true;

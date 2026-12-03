@@ -155,7 +155,7 @@ public class MPTest extends JavaPlugin implements Listener {
             case "vel": tagged(a[2]).setVelocity(new org.bukkit.util.Vector(d(a[3]), d(a[4]), d(a[5]))); return "ok=1";
             case "etp": { Entity e = tagged(a[2]); return "ok=" + e.teleport(new Location(e.getWorld(), d(a[3]), d(a[4]), d(a[5]))); }
             case "pdc": { var c = tagged(a[2]).getPersistentDataContainer(); if (a.length > 3) c.set(key, org.bukkit.persistence.PersistentDataType.STRING, a[3]); return "value=" + c.get(key, org.bukkit.persistence.PersistentDataType.STRING); }
-            case "entity": { Entity e = tagged(a[2]); return String.format(Locale.ROOT, "health=%.2f;leashed=%b;target=%s;removed=%b;fire=%d", e instanceof LivingEntity l ? l.getHealth() : -1, e instanceof LivingEntity l && l.isLeashed(), e instanceof Mob m && m.getTarget() != null ? m.getTarget().getName() : "none", e.isDead(), e.getFireTicks()); }
+            case "entity": { Entity e = tagged(a[2]); return String.format(Locale.ROOT, "health=%.2f;leashed=%b;target=%s;removed=%b;fire=%d", e instanceof LivingEntity l ? l.getHealth() : -1.0, e instanceof io.papermc.paper.entity.Leashable l && l.isLeashed(), e instanceof Mob m && m.getTarget() != null ? m.getTarget().getName() : "none", e.isDead(), e.getFireTicks()); }
             case "fake": { World w = Bukkit.getWorld(a[2]); w.spawn(new Location(w, d(a[3]), d(a[4]), d(a[5])), ArmorStand.class, e -> { e.setFake(); e.addScoreboardTag(a[6]); }); return "ok=1"; }
             case "mapnew": {
                 org.bukkit.map.MapView v = Bukkit.createMap(Bukkit.getWorlds().get(0));

@@ -54,15 +54,17 @@ public class MultiPaperExternalBlocksHandler {
             fillTickingNeighbours(newChunkHolder, neighbours);
 
             boolean hasALocalChunk = false;
+            boolean ownersAreConnected = true; // Without a connection our copy of their chunk is an old one, so it has to stay theirs
 
             for (NewChunkHolder neighbour : neighbours) {
                 if (MultiPaper.isChunkLocal(neighbour)) {
                     hasALocalChunk = true;
-                    break;
+                } else if (MultiPaper.isChunkExternal(neighbour) && (neighbour.externalOwner.getConnection() == null || !neighbour.externalOwner.getConnection().isLinkUp())) {
+                    ownersAreConnected = false;
                 }
             }
 
-            if (hasALocalChunk) {
+            if (hasALocalChunk && ownersAreConnected) {
                 takingControlOf.add(requestChunkOwnership(neighbours));
             } else {
                 for (NewChunkHolder neighbour : neighbours) {
@@ -89,7 +91,7 @@ public class MultiPaperExternalBlocksHandler {
     }
 
     private static void sendTickListTo(NewChunkHolder newChunkHolder) {
-        if (MultiPaper.isChunkExternal(newChunkHolder)) {
+        if (MultiPaper.isChunkExternal(newChunkHolder) && newChunkHolder.externalOwner.getConnection() != null) {
             if (newChunkHolder.getCurrentChunk() instanceof LevelChunk levelChunk) {
                 newChunkHolder.externalOwner.getConnection().send(new SendTickListPacket(levelChunk));
                 ((LevelChunkTicks<Block>) levelChunk.getBlockTicks()).removeIf(schedule -> true);

@@ -144,6 +144,8 @@ public class MultiPaperIO {
                 if (throwable instanceof TimeoutException) {
                     LOGGER.warn("Timed out reading " + chunkRegionKey.getName() + "," + chunkRegionKey.getPath() + "," + chunkRegionKey.getX() + "," + chunkRegionKey.getZ() + ", retrying...");
                     read();
+                } else if (throwable.getCause() instanceof ExternalServerConnection.ServerGoneException) {
+                    CompletableFuture.delayedExecutor(500, TimeUnit.MILLISECONDS, EVENT_LOOP).execute(this::read);
                 } else {
                     LOGGER.error("Error reading " + chunkRegionKey.getName() + "," + chunkRegionKey.getPath() + "," + chunkRegionKey.getX() + "," + chunkRegionKey.getZ(), throwable);
                     complete(null, throwable);
