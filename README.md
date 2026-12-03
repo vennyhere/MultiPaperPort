@@ -1,243 +1,338 @@
-# MultiPaper
 
-[![Discord](https://img.shields.io/discord/937309618743427113.svg?color=738ad6&label=Join%20the%20Discord%20server&logo=discord&logoColor=ffffff)](https://discord.gg/dN3WCZkSRV)
+# MultiPaper 1.21.11
 
-**MultiPaper is in public beta.** Most features work for most players most of
-the time, however things can occasionally break.
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-brightgreen)
+![Java](https://img.shields.io/badge/Java-21-orange)
+![License](https://img.shields.io/badge/License-GPLv3-blue)
+![Status](https://img.shields.io/badge/Status-Experimental-yellow)
 
-1.20.1 [Purpur](https://github.com/PurpurMC/Purpur) fork that enables a server admin
-to scale a single world across multiple servers. Multiple MultiPaper servers run
-the same world and use a MultiPaper-Master to coordinate with each other and
-store server data. While the MultiPaper-Master is usually run as a standalone
-server, it can also be run as a BungeeCord or Velocity plugin, which has some benefits
-including being able to send players to the least busy server when they
-join.
+**MultiPaper has been updated to target Minecraft 1.21.11.**
 
-MultiPaper 2.0:
+This repository is a modernized fork of the original [MultiPaper](https://github.com/MultiPaper/MultiPaper) project, aiming to bring its distributed server architecture to Minecraft 1.21.11 while maintaining upstream feature compatibility.
+
+**This port is currently experimental.** Some features may require additional testing before being suitable for production environments.
+
+MultiPaper is a [Purpur](https://github.com/PurpurMC/Purpur) fork that enables server administrators to scale a single Minecraft world across multiple servers.
+
+Multiple MultiPaper servers run the same world and use a MultiPaper-Master to coordinate with each other and store server data.
+
+While the MultiPaper-Master is usually run as a standalone server, it can also run as a BungeeCord or Velocity plugin, allowing players to be distributed across the least busy servers.
+
+## MultiPaper 2.0
 
 - Works like a CDN
-    - Each server caches chunks that are needed by the players it's serving
-    - The servers keep each others' caches in sync with each other
-    - The servers work together to ensure every chunk gets ticked
-    - Does not require BungeeCord or Velocity, just some load balancing method to evenly
-      distribute players across the servers
+  - Each server caches chunks needed by the players it is serving.
+  - Servers keep each other's caches synchronized.
+  - Servers work together to ensure every chunk gets ticked.
+  - Does not require BungeeCord or Velocity, only a load-balancing method to distribute players across servers.
 
 - MultiPaper-Master
-    - Stores the world files and data
-    - Coordinates the servers
-        - Decides who gets to tick the chunk (first in first served basis)
-    - Runs as a standalone process
-        - For your convenience, it can also run as a BungeeCord or Velocity plugin
+  - Stores world files and data.
+  - Coordinates all connected servers.
+  - Determines which server is responsible for ticking each chunk.
+  - Runs as a standalone process.
+  - Can also run as a BungeeCord or Velocity plugin.
 
 ![MultiPaper diagram](assets/multipaper-diagram.jpg)
 
-How chunk syncing works:
+## How Chunk Synchronization Works
 
-- When a server reads a chunk, it asks the Master to load the chunk from the
-  region file. If another server has ownership of the chunk, the Master will
-  notify the server to request the chunk from that server instead, so that it
-  gets the most up-to-date copy.
-- When the server wants to tick an unowned chunk, it won't, but will instead
-  send a request to the Master to take ownership of it. If ownership is
-  granted, the chunk will be ticked on next tick. If ownership is denied since
-  another server owns it, the server will keep the chunk in sync with that
-  server.
-- A chunk may be loaded on a server but have no owner if it's outside the
-  simulation distance. This is because the chunk won't be ticked by any server.
-- When a server has a chunk loaded into memory, it will subscribe to any
-  changes made within that chunk. This means if any server changes a block
-  inside the chunk, it will be updated on all servers subscribed to that chunk.
+- When a server reads a chunk, it asks the Master to load the chunk from the region file. If another server owns the chunk, the Master directs the requesting server to retrieve the most up-to-date copy from that server.
 
-## The use case
+- When a server wants to tick an unowned chunk, it sends a request to the Master to take ownership. If ownership is granted, the chunk is ticked on the next tick. If another server already owns it, the requesting server keeps the chunk synchronized with its owner.
 
-For servers that wish to maintain all vanilla mechanics while scaling up,
-MultiPaper is for you. Usually when a Minecraft server chooses to scale their
-player count up, they have to sacrifice various mechanics such as render
-distance, mob spawning, and redstone.
+- A chunk may be loaded on a server without an owner if it is outside the simulation distance.
 
-With MultiPaper, there is no need to ruin the vanilla experience. All you need
-are new servers when you wish to scale. Instead of having 1 server handling
-100 players, you can have 10 servers handling 10 players each. This allows you
-to keep expensive vanilla mechanics like a large render distance, mob farms,
-and massive redstone contraptions.
+- When a server loads a chunk into memory, it subscribes to changes made within that chunk. Block changes are synchronized across all subscribed servers.
 
-### It can scale
+## The Use Case
 
-Perhaps 100 players isn't enough for you. You want to push the limits of your
-Minecraft server to the extreme with upwards of 1000 players online at once.
-Well, MultiPaper is also for you. With its ability to horizontally scale,
-the hardware's the limit.
+MultiPaper is designed for Minecraft servers that want to scale their player count while maintaining vanilla gameplay mechanics.
+
+Traditional Minecraft servers often have to sacrifice features such as render distance, mob spawning, and redstone performance to support larger player counts.
+
+With MultiPaper, workloads can be distributed across multiple servers instead.
+
+Rather than having one server handle 100 players, you could have 10 servers handling approximately 10 players each while sharing the same world.
+
+This architecture aims to preserve expensive vanilla mechanics such as:
+
+- Large render distances
+- Mob farms
+- Redstone contraptions
+- Entity simulation
+- Chunk generation
+- Shared world interactions
+
+### Horizontal Scaling
+
+MultiPaper is designed to scale horizontally by distributing workloads across multiple Minecraft server instances.
+
+Additional servers can be introduced as player counts increase.
+
+Actual scalability depends on hardware, network latency, player distribution, and workload.
 
 ## Commands
-MultiPaper includes a few commands mainly for debug purposes:
 
-`/servers`  
-List all servers running on this MultiPaper cluster. Includes performance
-indicators such as TPS, tick duration, and player count.
+MultiPaper includes several commands primarily intended for debugging and monitoring.
 
-`/slist`  
-List all online players and what server they're on.
+### `/servers`
 
-`/mpdebug`  
-Toggle a debug visualisation showing chunks that your server is ticking (aqua)
-and chunks being ticked by another server (red). The server ticking the chunk
-you are standing in is displayed above the action bar.
+Lists all servers running in the MultiPaper cluster, including performance indicators such as TPS, tick duration, and player count.
 
-`/mpmap`  
-Show a map of nearby chunks and which server owns them. Up represents north. If
-your server owns the chunk, the chunk is shown as aqua. If another server owns
-the chunk, it's shown as red. If the chunk is in memory but not within
-simulation range on your server, it's shown as white. Chunks not loaded on your
-server are shown as grey.
+### `/slist`
 
-## Setting up MultiPaper
-  * Download MultiPaper and MultiPaper-Master from
-    [multipaper.io](https://multipaper.io/download.html)
-  * Place your worlds inside the directory being used for MultiPaper-Master
-  * Start the MultiPaper-Master by either:
-    * Standalone: `java -jar multipaper-master.jar <port> [optionalProxyPort]`
-    * BungeeCord plugin: Set the port in `plugins/MultiPaperProxy/config.yml`
-    * Velocity plugin: Set the port in `plugins/multipaper-velocity/config.toml`
-  * In each MultiPaper server:
-    * Run the server once the generate the config file `multipaper.yml`
-    * Put the name of the server used in the BungeeCord or Velocity config into `bungeecordName`
-      * If you're not using BungeeCord or Velocity, just make it some unique identifier
-      * eg. `survival1`
-    * Put the address and port of the MultiPaper-Master in `multipaperMasterAddress`
-      * eg. `localhost:35353`
+Lists all online players and the servers they are connected to.
 
-### Command line options
+### `/mpdebug`
 
-Command line options are provided that allow the config files server.properties,
-spigot.yml, paper.yml, and multipaper.yml to be overridden for easier
-scalability. For example:
+Toggles a debug visualization showing which chunks are being ticked by your server or another server.
+
+- Aqua: Chunks ticked by your server.
+- Red: Chunks ticked by another server.
+
+### `/mpmap`
+
+Displays a map of nearby chunks and their ownership.
+
+- Aqua: Owned by your server.
+- Red: Owned by another server.
+- White: Loaded but outside simulation range.
+- Grey: Not loaded on your server.
+
+## Setting Up MultiPaper
+
+### Requirements
+
+- Minecraft 1.21.11
+- Java 21 or newer, subject to build compatibility
+- MultiPaper server
+- MultiPaper-Master
+- A reliable network connection between server instances
+
+### Installation
+
+1. Download or build the MultiPaper and MultiPaper-Master JAR files from this repository.
+
+2. Place your Minecraft worlds inside the directory used by MultiPaper-Master.
+
+3. Start MultiPaper-Master using one of the following methods:
+
+   **Standalone:**
+
+   ```bash
+   java -jar multipaper-master.jar <port> [optionalProxyPort]
+   ```
+
+   **BungeeCord:**
+
+   Configure the port in:
+
+   ```
+   plugins/MultiPaperProxy/config.yml
+   ```
+
+   **Velocity:**
+
+   Configure the port in:
+
+   ```
+   plugins/multipaper-velocity/config.toml
+   ```
+
+4. Start each MultiPaper server once to generate its `multipaper.yml` configuration file.
+
+5. Set `bungeecordName` to the server's unique identifier.
+
+   Example:
+
+   ```yaml
+   bungeecordName: survival1
+   ```
+
+6. Set `multipaperMasterAddress` to the address and port of MultiPaper-Master.
+
+   Example:
+
+   ```yaml
+   multipaperMasterAddress: localhost:35353
+   ```
+
+7. Restart all MultiPaper servers.
+
+## Command-Line Options
+
+MultiPaper provides command-line options that allow configuration values to be overridden for easier deployment and scalability.
+
+Example:
 
 ```bash
-java
-  -DbungeecordName=server1
-  -DmultipaperMasterAddress=127.0.0.1:35353
-  -Dproperties.view-distance=16
-  -Dpaper.global.proxies.proxy-protocol=true
-  -Dspigot.world-settings.default.entity-tracking-range.players=128
-  -Dmultipaper.sync-settings.files.files-to-sync-on-startup="myconfigfile.yml;plugins/MyPlugin.jar"
+java \
+  -DbungeecordName=server1 \
+  -DmultipaperMasterAddress=127.0.0.1:35353 \
+  -Dproperties.view-distance=16 \
+  -Dpaper.global.proxies.proxy-protocol=true \
+  -Dspigot.world-settings.default.entity-tracking-range.players=128 \
+  -Dmultipaper.sync-settings.files.files-to-sync-on-startup="myconfigfile.yml;plugins/MyPlugin.jar" \
   -jar multipaper.jar
 ```
 
-## The built-in proxy
-MultiPaper provides a proxy (like Bungeecord or Velocity) that can be used to
-hide the multipaper servers behind a single address. The proxy automatically
-selects the multipaper server with the lowest load and forwards the player
-to it. The proxy provides no extra features and is designed to be as fast and
-light-weight as possible. When using the proxy, you will need to set
-`bungeecord` to `true` in the multipapers' `spigot.yml`.
+## Built-in Proxy
 
-This proxy is only available when running a standalone MultiPaper-Master
-installation and can be started by specifying a port for it to listen on:
+MultiPaper provides a lightweight built-in proxy that allows multiple MultiPaper servers to operate behind a single address.
 
-`java -jar multipaper-master.jar <port> [proxy port]`
+The proxy automatically selects a server based on its load and forwards connecting players to it.
 
-For example, to run the MultiPaper-Master on port 35353 and the proxy on port
-25565, you'd run:
+When using the built-in proxy, set `bungeecord` to `true` in each MultiPaper server's `spigot.yml`.
 
-`java -jar multipaper-master.jar 35353 25565`
-  
-## Using MultiPaper with plugins
-For a plugin to work with MultiPaper, it needs to support multiple servers. A
-good indication of this, but not a guarantee, is if a plugin uses a MySQL
-database.
+The built-in proxy is available when running MultiPaper-Master as a standalone process.
 
-### Developing a plugin for MultiPaper
-To make a plugin compatible with MultiPaper, no data must be stored on the
-server itself and must instead be stored on an external server such as a MySQL
-database.
-
-Some other things to look out for:
-
-  * Caches can prevent the plugin from getting the most up-to-date data.
-  * `PlayerJoinEvent` and `PlayerQuitEvent` will only be called on one server,
-    however other events for the player could be called on any server.
-  * `Bukkit.broadcastMessage` will send the message to all players on all
-    MultiPaper servers.
-  * `Bukkit.getOnlinePlayers` will return the players only on your server. Use
-    `Bukkit.getAllOnlinePlayers` to get the players across all servers.
-  * You can use `Player.isLocalPlayer`, `Chunk.isLocalChunk`, 
-    `Location.isChunkLocal`, `Entity.isInLocalChunk`, `Block.isInLocalChunk`
-    to check if its being managed by your server.
-
-### Using the MultiPaper API as a dependency
-
-[![Clojars Project](https://img.shields.io/clojars/v/com.github.puregero/multipaper-api.svg)](https://clojars.org/com.github.puregero/multipaper-api)
-
-If you want your plugin to still support regular Spigot and Paper servers, we
-recommend using [MultiLib](https://github.com/MultiPaper/MultiLib) instead.
-
-Add the following into your build.gradle:
-
-```
-repositories {
-  maven {
-    url "https://repo.clojars.org/"
-  }
-}
-
-dependencies {
-  compile "com.github.puregero:multipaper-api:1.20.1-R0.1-SNAPSHOT"
-}
+```bash
+java -jar multipaper-master.jar <port> [proxy port]
 ```
 
-Or in your pom.xml:
+For example:
 
-```
-<repositories>
-    <repository>
-        <id>clojars</id>
-        <url>https://repo.clojars.org/</url>
-    </repository>
-</repositories>
-<dependencies>
-    <dependency>
-        <groupId>com.github.puregero</groupId>
-        <artifactId>multipaper-api</artifactId>
-        <version>1.20.1-R0.1-SNAPSHOT</version>
-    </dependency>
-</dependencies>
+```bash
+java -jar multipaper-master.jar 35353 25565
 ```
 
-## Building
-Requirements:
-- You need `git` installed, with a configured user name and email. 
-   On windows you need to run from git bash.
-- You need `jdk` 17+ installed to compile (and `jre` 17+ to run)
+This runs MultiPaper-Master on port `35353` and the built-in proxy on port `25565`.
 
-Build instructions:
-1. Patch paper with: `./gradlew applyPatches`
-2. Build the multipaper jars with: `./gradlew shadowjar createReobfPaperclipJar`
-3. Get the multipaper jar from `build/libs`
-4. Get the multipaper-master jar from `MultiPaper-Master/build/libs`
+## Plugin Compatibility
 
-## Publishing to maven local
-Publish to your local maven repository with: `./gradlew publishToMavenLocal`
+Plugins should support distributed server environments to function correctly with MultiPaper.
 
-Note for mac users: The latest macOS version includes an incompatible version of
-diff and you'll need to install a compatible one. Use `brew install diffutils`
-to install it, and then reopen the terminal window.
+Plugins using shared databases such as MySQL or MariaDB may be better suited for MultiPaper, although compatibility is not guaranteed.
 
-If `diff --version` returns the following, it is incompatible and will not work:
+### Developing Plugins for MultiPaper
+
+When developing plugins for MultiPaper, consider storing shared data in an external database rather than relying exclusively on local server storage.
+
+Important considerations:
+
+- Local caches may contain outdated information.
+- `PlayerJoinEvent` and `PlayerQuitEvent` are only called on one server, while other player events may be called on other servers.
+- `Bukkit.broadcastMessage` broadcasts messages across MultiPaper servers.
+- `Bukkit.getOnlinePlayers` returns players connected to the local server.
+- `Bukkit.getAllOnlinePlayers` returns players across all connected servers.
+
+MultiPaper also provides methods for identifying locally managed objects:
+
+- `Player.isLocalPlayer`
+- `Chunk.isLocalChunk`
+- `Location.isChunkLocal`
+- `Entity.isInLocalChunk`
+- `Block.isInLocalChunk`
+
+### MultiPaper API
+
+If you want your plugin to support regular Spigot and Paper servers alongside MultiPaper, consider using [MultiLib](https://github.com/MultiPaper/MultiLib).
+
+The original MultiPaper API is available through [Clojars](https://clojars.org/com.github.puregero/multipaper-api).
+
+For Minecraft 1.21.11 development, use the API built from this repository once available.
+
+## Building From Source
+
+### Requirements
+
+- Git
+- JDK 21 or newer, subject to build compatibility
+- Git Bash on Windows
+- A configured Git username and email
+
+### Build Instructions
+
+The original upstream build workflow is documented below. Gradle task names and output locations may differ in the 1.21.11 port.
+
+1. Apply patches:
+
+   ```bash
+   ./gradlew applyPatches
+   ```
+
+2. Build MultiPaper and MultiPaper-Master:
+
+   ```bash
+   ./gradlew shadowjar createReobfPaperclipJar
+   ```
+
+3. Locate the MultiPaper JAR in:
+
+   ```
+   build/libs
+   ```
+
+4. Locate the MultiPaper-Master JAR in:
+
+   ```
+   MultiPaper-Master/build/libs
+   ```
+
+To view available Gradle tasks, run:
+
+```bash
+./gradlew tasks --all
 ```
-Apple diff (based on FreeBSD diff)
+
+## Publishing to Maven Local
+
+Publish the available artifacts to your local Maven repository:
+
+```bash
+./gradlew publishToMavenLocal
 ```
 
-### Licensing
+### macOS Compatibility
 
-All code is licensed under [GPLv3](LICENSE.txt) excluding MultiPaper-Master
-which is licensed under [MIT](MultiPaper-Master/LICENSE.txt).
+Some macOS versions include an incompatible version of `diff`.
 
-### Acknowledgements
+Install GNU diffutils using Homebrew:
 
-MultiPaper includes optimisations from both
-[Airplane](https://github.com/TECHNOVE/Airplane) and
-[Pufferfish](https://github.com/pufferfish-gg/Pufferfish).
+```bash
+brew install diffutils
+```
 
-MultiPaper uses PaperMC's paperweight framework found
-[here](https://github.com/PaperMC/paperweight).
+Then reopen your terminal and verify that the compatible version is being used.
 
+## Development Goals
+
+The Minecraft 1.21.11 port aims to maintain full upstream MultiPaper functionality, including:
+
+- Minecraft 1.21.11 compatibility
+- Distributed chunk synchronization
+- Shared world data
+- Player synchronization
+- Inventory synchronization
+- Entity synchronization and handoff
+- Cross-server communication
+- Distributed chunk ownership
+- Velocity and BungeeCord integration
+- Crash recovery
+- Server reconnection
+- Persistent world storage
+- Full upstream feature parity
+
+## Licensing
+
+All code is licensed under the [GPLv3](LICENSE.txt), excluding MultiPaper-Master, which is licensed under the [MIT License](MultiPaper-Master/LICENSE.txt).
+
+## Acknowledgements
+
+This project is based on the original [MultiPaper](https://github.com/MultiPaper/MultiPaper) project.
+
+All credit for the original distributed server architecture goes to the original MultiPaper developers and contributors.
+
+MultiPaper includes optimizations from:
+
+- [Airplane](https://github.com/TECHNOVE/Airplane)
+- [Pufferfish](https://github.com/pufferfish-gg/Pufferfish)
+- [Paper](https://github.com/PaperMC/Paper)
+- [Purpur](https://github.com/PurpurMC/Purpur)
+
+MultiPaper also uses PaperMC's [paperweight](https://github.com/PaperMC/paperweight) framework.
+
+---
+
+**MultiPaper 1.21.11 — One world. Multiple servers.**
