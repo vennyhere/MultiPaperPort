@@ -5,8 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Before creating an issue regarding server performance, please consider reaching out for support in the
-        `#questions` or `#general` channels of [our Discord](https://discord.gg/qaj2g3rjt2)!
+        This is an unofficial port. Please report its problems here, not to the original MultiPaper project.
 
   - type: input
     attributes:
@@ -79,6 +78,6 @@ body:
       value: |
         Before submitting this issue, please ensure the following:
 
-        1. You are running the latest version of MultiPaper from [our downloads page](https://multipaper.io/download.html).
+        1. You are running the latest version of MultiPaper from [the releases page](https://github.com/vennyhere/MultiPaperPort/releases).
         2. You searched for and ensured there isn't already an open issue regarding this.
         3. Your version of Minecraft is supported by MultiPaper.

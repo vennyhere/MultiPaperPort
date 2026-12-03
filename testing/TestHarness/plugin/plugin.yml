@@ -1,0 +1,7 @@
+name: MPTest
+version: '1.0'
+main: mpt.MPTest
+api-version: '1.21.11'
+commands:
+  mpt:
+    description: MultiPaper acceptance test probe

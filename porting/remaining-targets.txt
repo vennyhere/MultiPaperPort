@@ -1,4 +1,0 @@
-com/destroystokyo/paper/util/map/QueuedChangesMapLong2Object.java
-io/papermc/paper/adventure/ChatProcessor.java
-io/papermc/paper/configuration/InnerClassFieldDiscoverer.java
-org/bukkit/craftbukkit/event/CraftEventFactory.java

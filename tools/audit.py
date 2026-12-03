@@ -1,5 +1,5 @@
 """Upstream coverage audit: every symbol MultiPaper referenced from a hooked upstream file must still be referenced from
-the same class in the 1.21.11 tree. Writes porting/audit.txt with the hooks whose symbols are missing."""
+the same class in the 1.21.11 tree. Writes logs/audit.txt with the hooks whose symbols are missing."""
 import re,glob,os,collections
 add=collections.defaultdict(collections.Counter); src=collections.defaultdict(dict)
 for p in sorted(glob.glob('legacy/patches-1.20.1/server/*.patch'))+sorted(glob.glob('legacy/patches-1.20.1/api/*.patch')):
@@ -43,5 +43,5 @@ for f,c in sorted(add.items()):
             pat=re.escape(name) if not t.startswith('new ') else r'new (?:[\w.]+\.)?'+re.escape(name)
             if not re.search((r'\b' if name[0]!='.' else '')+pat+r'\b',text):
                 miss+=1; out.append(f'{src[f][line]} {base}: {t}   <<  {line[:170]}')
-open('porting/audit.txt','w',encoding='utf-8').write('\n'.join(sorted(set(out))))
+open('logs/audit.txt','w',encoding='utf-8').write('\n'.join(sorted(set(out))))
 print(tot,'symbols checked,',len(set(out)),'missing')

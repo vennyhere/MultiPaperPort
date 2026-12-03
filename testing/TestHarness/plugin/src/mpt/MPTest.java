@@ -1,0 +1,190 @@
+package mpt;
+
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.block.*;
+import org.bukkit.command.*;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** Console probe for the acceptance tests. Every reply is one line: "MPT <nonce> key=value;key=value". */
+public class MPTest extends JavaPlugin implements Listener {
+    private final Map<String, Integer> events = new HashMap<>();
+
+    @Override public void onEnable() { getServer().getPluginManager().registerEvents(this, this); }
+
+    private void count(String e) { events.merge(e, 1, Integer::sum); }
+    @EventHandler public void on(EntityDamageByEntityEvent e) { count("dmg:" + e.getDamager().getType() + ">" + e.getEntity().getType()); }
+    @EventHandler public void on(PlayerTeleportEvent e) { count("tp:" + e.getCause()); }
+    @EventHandler public void on(PlayerJoinEvent e) { count("join"); }
+    @EventHandler public void on(PlayerQuitEvent e) { count("quit"); }
+    @EventHandler public void on(puregero.multipaper.event.player.PlayerJoinExternalServerEvent e) { count("extjoin"); }
+    @EventHandler public void on(puregero.multipaper.event.player.PlayerLeaveExternalServerEvent e) { count("extleave"); }
+    @EventHandler public void on(ProjectileHitEvent e) { count("hit:" + e.getEntity().getType()); }
+
+    private static int total(Inventory inv, Material m) {
+        int n = 0;
+        for (ItemStack i : inv.getContents()) if (i != null && i.getType() == m) n += i.getAmount();
+        return n;
+    }
+
+    private static Player player(String name) {
+        for (Player p : Bukkit.getAllOnlinePlayers()) if (p.getName().equals(name)) return p;
+        return null;
+    }
+
+    @Override public boolean onCommand(CommandSender s, Command c, String l, String[] a) {
+        String r;
+        try { r = run(a); } catch (Throwable t) { t.printStackTrace(); r = "error=" + t; }
+        s.sendMessage("MPT " + a[0] + " " + r);
+        return true;
+    }
+
+    private String run(String[] a) throws Exception {
+        switch (a[1]) {
+            case "owner": {
+                World w = Bukkit.getWorld(a[2]); int x = Integer.parseInt(a[3]), z = Integer.parseInt(a[4]);
+                if (!w.isChunkLoaded(x, z)) return "owner=unloaded";
+                Chunk ch = w.getChunkAt(x, z);
+                return "owner=" + (ch.isLocalChunk() ? "local" : ch.isExternalChunk() ? "external" : "none") + ";server=" + Bukkit.getLocalServerName();
+            }
+            case "ents": {
+                StringBuilder b = new StringBuilder(); int n = 0;
+                for (World w : Bukkit.getWorlds()) for (Entity e : w.getEntities()) if (e.getScoreboardTags().contains(a[2])) {
+                    Location p = e.getLocation(); n++;
+                    b.append(String.format(Locale.ROOT, ";e=%s,%s,%s,%.3f,%.3f,%.3f,%d", e.getUniqueId(), e.getType(), w.getName(), p.getX(), p.getY(), p.getZ(), e.getPassengers().size()));
+                }
+                return "count=" + n + b;
+            }
+            case "items": {
+                int n = 0; Material m = Material.valueOf(a[2]);
+                for (World w : Bukkit.getWorlds()) for (Item i : w.getEntitiesByClass(Item.class)) if (i.getItemStack().getType() == m) n += i.getItemStack().getAmount();
+                return "count=" + n;
+            }
+            case "player": {
+                Player p = player(a[2]); if (p == null) return "online=false";
+                Material m = a.length > 3 ? Material.valueOf(a[3]) : Material.AIR; Location q = p.getLocation();
+                return String.format(Locale.ROOT, "online=true;local=%b;world=%s;x=%.3f;y=%.3f;z=%.3f;health=%.2f;food=%d;xp=%d;inv=%d;ender=%d;cursor=%d;vehicle=%s;gliding=%b;effects=%d;helmet=%s;offhand=%s",
+                    p.isLocalPlayer(), p.getWorld().getName(), q.getX(), q.getY(), q.getZ(), p.getHealth(), p.getFoodLevel(), p.getLevel(),
+                    total(p.getInventory(), m), total(p.getEnderChest(), m), p.getItemOnCursor().getType() == m ? p.getItemOnCursor().getAmount() : 0,
+                    p.getVehicle() == null ? "none" : p.getVehicle().getType(), p.isGliding(), p.getActivePotionEffects().size(),
+                    p.getInventory().getHelmet() == null ? "none" : p.getInventory().getHelmet().getType(), p.getInventory().getItemInOffHand().getType());
+            }
+            case "block": {
+                Block b = Bukkit.getWorld(a[2]).getBlockAt(Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
+                String extra = "";
+                if (b.getState() instanceof Container c) { int n = 0; for (ItemStack i : c.getInventory().getContents()) if (i != null) n += i.getAmount(); extra = ";items=" + n; }
+                if (b.getState() instanceof Sign g) extra = ";line=" + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(g.getSide(org.bukkit.block.sign.Side.FRONT).line(0));
+                return "type=" + b.getType() + ";data=" + b.getBlockData().getAsString().replace(';', ',') + extra;
+            }
+            case "hash": { // hash of a cuboid, to compare the world between servers
+                World w = Bukkit.getWorld(a[2]); long h = 1; int n = 0;
+                for (int x = Integer.parseInt(a[3]); x <= Integer.parseInt(a[6]); x++) for (int y = Integer.parseInt(a[4]); y <= Integer.parseInt(a[7]); y++) for (int z = Integer.parseInt(a[5]); z <= Integer.parseInt(a[8]); z++) {
+                    h = h * 31 + w.getBlockAt(x, y, z).getBlockData().getAsString().hashCode(); n++;
+                }
+                return "hash=" + h + ";blocks=" + n;
+            }
+            case "dump": { // the blocks of a cuboid, one per line
+                World w = Bukkit.getWorld(a[2]); getDataFolder().mkdirs(); java.io.File f = new java.io.File(getDataFolder(), "dump.txt");
+                try (var out = new java.io.PrintWriter(f)) { for (int x = Integer.parseInt(a[3]); x <= Integer.parseInt(a[6]); x++) for (int y = Integer.parseInt(a[4]); y <= Integer.parseInt(a[7]); y++) for (int z = Integer.parseInt(a[5]); z <= Integer.parseInt(a[8]); z++) out.println(x + "," + y + "," + z + " " + w.getBlockAt(x, y, z).getBlockData().getAsString()); }
+                return "file=" + f.getAbsolutePath();
+            }
+            case "perf": {
+                Runtime rt = Runtime.getRuntime(); if (a.length > 2) System.gc(); int ents = 0, chunks = 0;
+                for (World w : Bukkit.getWorlds()) { ents += w.getEntityCount(); chunks += w.getLoadedChunks().length; }
+                return String.format(Locale.ROOT, "tps=%.2f;mspt=%.2f;mem=%d;ents=%d;chunks=%d;threads=%d", Bukkit.getTPS()[0], Bukkit.getAverageTickTime(), (rt.totalMemory() - rt.freeMemory()) >> 20, ents, chunks, Thread.activeCount());
+            }
+            case "events": { String r = "n=" + events.size(); for (var e : events.entrySet()) r += ";" + e.getKey() + "=" + e.getValue(); events.clear(); return r; }
+            case "datastorage": {
+                if (a.length > 4) { Bukkit.getMultiPaperDataStorage().set(a[3], a[4]); return "ok=1"; }
+                return "value=" + Bukkit.getMultiPaperDataStorage().get(a[3]).join();
+            }
+        }
+        return more(a);
+    }
+
+    private static Entity tagged(String tag) {
+        for (World w : Bukkit.getWorlds()) for (Entity e : w.getEntities()) if (e.getScoreboardTags().contains(tag)) return e;
+        throw new IllegalStateException("no entity tagged " + tag);
+    }
+    private static String loc(Location l) { return l == null ? "none" : l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ(); }
+    private static double d(String v) { return Double.parseDouble(v); }
+    private final NamespacedKey key = new NamespacedKey(this, "test");
+
+    private String more(String[] a) throws Exception {
+        switch (a[1]) {
+            case "pinfo": {
+                Player p = player(a[2]); if (p == null) return "online=false";
+                return "online=true;id=" + p.getEntityId() + ";listname=" + p.getPlayerListName() + ";respawn=" + loc(p.getRespawnLocation()) + ";camera=" + (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != null ? p.getSpectatorTarget().getName() : "none")
+                    + ";stat=" + p.getStatistic(Statistic.JUMP) + ";adv=" + p.getAdvancementProgress(Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone"))).isDone() + ";perm=" + p.hasPermission("mptest.perm")
+                    + ";sleeping=" + p.isSleeping() + ";gm=" + p.getGameMode() + ";ping=" + p.getPing();
+            }
+            case "listname": player(a[2]).setPlayerListName(a[3]); return "ok=1";
+            case "stat": player(a[2]).setStatistic(Statistic.CAKE_SLICES_EATEN, Integer.parseInt(a[3])); return "ok=1";
+            case "perm": player(a[2]).addAttachment(this, "mptest.perm", true); return "ok=1";
+            case "winfo": {
+                World w = Bukkit.getWorld(a[2]); int raids = w.getRaids().size();
+                String dragon = "none";
+                if (w.getEnderDragonBattle() != null) { var b = w.getEnderDragonBattle(); dragon = b.getEnderDragon() == null ? "dead" : String.format(Locale.ROOT, "%.1f", b.getEnderDragon().getHealth()); dragon += ";killed=" + b.hasBeenPreviouslyKilled() + ";portal=" + loc(b.getEndPortalLocation()) + ";bar=" + String.format(Locale.ROOT, "%.3f", b.getBossBar().getProgress()) + ";barplayers=" + b.getBossBar().getPlayers().size(); }
+                return "difficulty=" + w.getDifficulty() + ";spawn=" + loc(w.getSpawnLocation()) + ";uuid=" + w.getUID() + ";seed=" + w.getSeed() + ";raids=" + raids + ";raid=" + (raids == 0 ? "none" : w.getRaids().get(0).getStatus() + "," + w.getRaids().get(0).getSpawnedGroups() + "," + w.getRaids().get(0).getTotalHealth()) + ";whitelist=" + Bukkit.hasWhitelist() + ";time=" + w.getFullTime() + ";dragon=" + dragon;
+            }
+            case "poi": { // occupied points of interest near a position
+                Object level = Bukkit.getWorld(a[2]).getClass().getMethod("getHandle").invoke(Bukkit.getWorld(a[2]));
+                Class<?> bp = Class.forName("net.minecraft.core.BlockPos");
+                Object pos = bp.getConstructor(int.class, int.class, int.class).newInstance(Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5]));
+                Object type = level.getClass().getMethod("getPoiManager").invoke(level).getClass().getMethod("getType", bp).invoke(level.getClass().getMethod("getPoiManager").invoke(level), pos);
+                return "type=" + (((Optional<?>) type).isPresent() ? "present" : "none") + ";village=" + level.getClass().getMethod("isVillage", bp).invoke(level, pos);
+            }
+            case "eid": return "id=" + tagged(a[2]).getEntityId() + ";uuid=" + tagged(a[2]).getUniqueId();
+            case "vel": tagged(a[2]).setVelocity(new org.bukkit.util.Vector(d(a[3]), d(a[4]), d(a[5]))); return "ok=1";
+            case "etp": { Entity e = tagged(a[2]); return "ok=" + e.teleport(new Location(e.getWorld(), d(a[3]), d(a[4]), d(a[5]))); }
+            case "pdc": { var c = tagged(a[2]).getPersistentDataContainer(); if (a.length > 3) c.set(key, org.bukkit.persistence.PersistentDataType.STRING, a[3]); return "value=" + c.get(key, org.bukkit.persistence.PersistentDataType.STRING); }
+            case "entity": { Entity e = tagged(a[2]); return String.format(Locale.ROOT, "health=%.2f;leashed=%b;target=%s;removed=%b;fire=%d", e instanceof LivingEntity l ? l.getHealth() : -1, e instanceof LivingEntity l && l.isLeashed(), e instanceof Mob m && m.getTarget() != null ? m.getTarget().getName() : "none", e.isDead(), e.getFireTicks()); }
+            case "fake": { World w = Bukkit.getWorld(a[2]); w.spawn(new Location(w, d(a[3]), d(a[4]), d(a[5])), ArmorStand.class, e -> { e.setFake(); e.addScoreboardTag(a[6]); }); return "ok=1"; }
+            case "mapnew": {
+                org.bukkit.map.MapView v = Bukkit.createMap(Bukkit.getWorlds().get(0));
+                if (a.length > 2) {
+                    v.addRenderer(new org.bukkit.map.MapRenderer() { @Override public boolean isExplorerMap() { return false; } @Override public void render(org.bukkit.map.MapView m, org.bukkit.map.MapCanvas c, Player p) { c.setPixel(3, 5, (byte) 34); } });
+                    ItemStack i = new ItemStack(Material.FILLED_MAP); var meta = (org.bukkit.inventory.meta.MapMeta) i.getItemMeta(); meta.setMapView(v); i.setItemMeta(meta);
+                    player(a[2]).getInventory().setItemInMainHand(i);
+                }
+                return "id=" + v.getId();
+            }
+            case "subs": { // who gets the updates of a chunk, as this server sees it
+                Object level = Bukkit.getWorld(a[2]).getClass().getMethod("getHandle").invoke(Bukkit.getWorld(a[2]));
+                Object sched = level.getClass().getMethod("moonrise$getChunkTaskScheduler").invoke(level), m = sched.getClass().getField("chunkHolderManager").get(sched);
+                Object h = m.getClass().getMethod("getChunkHolder", int.class, int.class).invoke(m, Integer.parseInt(a[3]), Integer.parseInt(a[4]));
+                if (h == null) return "holder=none";
+                String r = "holder=yes";
+                for (String f : new String[]{"externalSubscribers", "externalEntitiesSubscribers"}) { List<String> n = new ArrayList<>(); for (Object o : (Set<?>) h.getClass().getField(f).get(h)) n.add((String) o.getClass().getMethod("getName").invoke(o)); r += ";" + f + "=" + n; }
+                Object ec = h.getClass().getMethod("getEntityChunk").invoke(h); return r + ";entitychunk=" + (ec != null);
+            }
+            case "ledger": { // writes every change of the number of gold ingots to ledger.log, to trace lost or duplicated items
+                getDataFolder().mkdirs(); var out = new java.io.PrintWriter(new java.io.FileWriter(new java.io.File(getDataFolder(), "ledger.log")), true);
+                Map<String, String> last = new HashMap<>();
+                Bukkit.getScheduler().runTaskTimer(this, () -> {
+                    Map<String, String> now = new HashMap<>();
+                    for (Player p : Bukkit.getAllOnlinePlayers()) { StringBuilder b = new StringBuilder(); int n = 0; for (int i = 0; i < 41; i++) { ItemStack q = p.getInventory().getItem(i); if (q != null && q.getType() == Material.GOLD_INGOT) { n += q.getAmount(); b.append(i).append(':').append(q.getAmount()).append(' '); } } now.put((p.isLocalPlayer() ? "P " : "X ") + p.getName(), n + " [" + b.toString().trim() + "]" + (p.getItemOnCursor().getType() == Material.GOLD_INGOT ? " cursor" + p.getItemOnCursor().getAmount() : "") + (p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CHEST ? " open" : "") + (p.isDead() ? " dead" : "")); }
+                    for (World w : Bukkit.getWorlds()) for (Item i : w.getEntitiesByClass(Item.class)) if (i.getItemStack().getType() == Material.GOLD_INGOT) now.put("I " + i.getUniqueId(), String.valueOf(i.getItemStack().getAmount()));
+                    if (a.length > 4 && Bukkit.getWorlds().get(0).getBlockAt(Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])).getState() instanceof Container c) now.put("C chest", String.valueOf(total(c.getInventory(), Material.GOLD_INGOT)));
+                    long t = System.currentTimeMillis();
+                    for (var e : now.entrySet()) { String o = last.get(e.getKey()); if (!e.getValue().equals(o)) out.println(t + " " + e.getKey() + " " + o + " -> " + e.getValue()); }
+                    for (var e : last.entrySet()) if (!now.containsKey(e.getKey())) out.println(t + " " + e.getKey() + " " + e.getValue() + " -> gone");
+                    last.clear(); last.putAll(now);
+                }, 1, 1);
+                return "ok=1";
+            }
+            case "servers": return "all=" + Bukkit.getAllOnlinePlayers().size() + ";local=" + Bukkit.getLocalOnlinePlayers().size() + ";online=" + Bukkit.getOnlinePlayers().size() + ";max=" + Bukkit.getMaxPlayers();
+            case "chunks": { // chunk ownership over an area
+                World w = Bukkit.getWorld(a[2]); int l = 0, e = 0, n = 0;
+                for (Chunk c : w.getLoadedChunks()) if (c.isLocalChunk()) l++; else if (c.isExternalChunk()) e++; else n++;
+                return "local=" + l + ";external=" + e + ";none=" + n;
+            }
+        }
+        return "error=unknown";
+    }
+}

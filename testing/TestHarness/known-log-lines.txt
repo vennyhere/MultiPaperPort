@@ -1,0 +1,16 @@
+# Regular expressions of log lines that Test-All.ps1 accepts, each with the reason
+# Answer of the /setblock command when the block is already there
+Could not set the block
+# spark asks for world statistics while the main thread is paused
+\[spark\] Timed out waiting for world statistics
+# Two servers created their first entities before the Master had given them separate ranges of ids
+Failed to sync entity id
+# The link proxy cut the connection, the servers reconnect (checked by C06 and K01)
+Connection to external server \w+ failed
+Connection to .* \(server\d\) failed
+# The rest of a watchdog report. Its line "The server has not responded" is only accepted right after the Master was lost (C01, C02)
+ERROR\]: (--- DO NOT REPORT|---------|Server thread dump|Current Thread|\s+PID:|\s+Stack:|\s+(java\.|net\.|puregero\.|io\.|ca\.|com\.|org\.|sun\.|jdk\.)|\s+at |Entire Thread Dump|\s*Waiting on)
+# Paper waits only 100 ms for its own log queue when it disables a plugin
+Failed to flush log messages before plugin unload
+# Vanilla: large dripstone tries to place blocks too far away, the game refuses it and says so
+Detected setBlock in a far chunk .*large_dripstone
