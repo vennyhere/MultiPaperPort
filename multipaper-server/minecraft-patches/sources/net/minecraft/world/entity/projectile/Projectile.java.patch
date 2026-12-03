@@ -17,7 +17,7 @@
          this.leftOwner = input.getBooleanOr("LeftOwner", false);
          this.hasBeenShot = input.getBooleanOr("HasBeenShot", false);
      }
-@@ -347,11 +_,24 @@
+@@ -347,11 +_,29 @@
      protected void onItemBreak(Item item) {
      }
  
@@ -29,14 +29,19 @@
              EntityHitResult entityHitResult = (EntityHitResult)result;
              Entity entity = entityHitResult.getEntity();
 +            // MultiPaper start - handle entity hits on the entity's server
-+            if (this.hasHitEntity) {
-+                return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
-+            }
-+            this.hasHitEntity = true;
-+            puregero.multipaper.ExternalServerConnection entityOwner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(entity);
-+            if (entityOwner != null) {
-+                entityOwner.send(new puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket(this, entity, result.getLocation()));
-+                return;
++            // What happens to an arrow depends on the entity (shield, invulnerability). Most other projectiles explode, splash or
++            // break in their own onHit, after this method. That may only happen on one server, so they're handled completely by this
++            // one: damage, effects and knockback are sent to the entity's server by themselves.
++            if (this instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow || this instanceof FishingHook) {
++                if (this.hasHitEntity) {
++                    return; // Prevent infinite hits of the entity if an external server ignores the projectile hit packet
++                }
++                this.hasHitEntity = true;
++                puregero.multipaper.ExternalServerConnection entityOwner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(entity);
++                if (entityOwner != null) {
++                    entityOwner.send(new puregero.multipaper.externalserverprotocol.ProjectileHitEntityPacket(this, entity, result.getLocation()));
++                    return;
++                }
 +            }
 +            // MultiPaper end
              if (entity.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile) {
