@@ -48,7 +48,7 @@
      }
  }
  val log4jPlugins = sourceSets.create("log4jPlugins") {
-@@ -154,7 +_,9 @@
+@@ -154,7 +_,10 @@
  }
  
  dependencies {
@@ -56,6 +56,7 @@
 +    implementation(project(":multipaper-api")) // MultiPaper
 +    implementation(project(":multipaper-mastermessagingprotocol")) // MultiPaper
 +    implementation("com.github.luben:zstd-jni:1.5.7-3") // MultiPaper - zstd compression
++    implementation("io.methvin:directory-watcher:0.19.1") // MultiPaper - file syncing
      implementation("ca.spottedleaf:concurrentutil:0.0.8")
      implementation("org.jline:jline-terminal-ffm:3.27.1") // use ffm on java 22+
      implementation("org.jline:jline-terminal-jni:3.27.1") // fall back to jni on java 21
