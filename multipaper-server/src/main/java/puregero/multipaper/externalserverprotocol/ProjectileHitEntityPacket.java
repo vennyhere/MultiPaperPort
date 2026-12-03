@@ -24,19 +24,25 @@ public class ProjectileHitEntityPacket extends ExternalServerPacket {
     private final UUID uuid;
     private final UUID entityUuid;
     private final Vec3 location;
+    private final Vec3 position;
+    private final Vec3 movement;
 
     public ProjectileHitEntityPacket(Projectile projectile, Entity entity, Vec3 location) {
         this.world = projectile.level().getWorld().getName();
         this.uuid = projectile.getUUID();
         this.entityUuid = entity.getUUID();
         this.location = location;
+        this.position = projectile.position();
+        this.movement = projectile.getDeltaMovement();
     }
 
     public ProjectileHitEntityPacket(FriendlyByteBuf in) {
         world = in.readUtf();
         uuid = in.readUUID();
         entityUuid = in.readUUID();
-        location = new Vec3(in.readDouble(), in.readDouble(), in.readDouble());
+        location = in.readVec3();
+        position = in.readVec3();
+        movement = in.readVec3();
     }
 
     @Override
@@ -44,9 +50,9 @@ public class ProjectileHitEntityPacket extends ExternalServerPacket {
         out.writeUtf(world);
         out.writeUUID(uuid);
         out.writeUUID(entityUuid);
-        out.writeDouble(location.x);
-        out.writeDouble(location.y);
-        out.writeDouble(location.z);
+        out.writeVec3(location);
+        out.writeVec3(position);
+        out.writeVec3(movement);
     }
 
     @Override
@@ -69,6 +75,9 @@ public class ProjectileHitEntityPacket extends ExternalServerPacket {
                     return;
                 }
 
+                // Our copy is behind, and the damage depends on the speed
+                projectile.setPos(position);
+                projectile.setDeltaMovement(movement);
                 projectile.onHit0(new EntityHitResult(entity, location));
             }
         });
