@@ -69,6 +69,13 @@ public class MultiPaperGeneratedChunkHandler {
             }
         }
 
+        copyFrom(holder, server);
+    }
+
+    /**
+     * Change our chunk into the version of the other server
+     */
+    public static void copyFrom(NewChunkHolder holder, ExternalServer server) {
         String world = holder.world.getWorld().getName();
         server.getConnection().requestChunk(world, holder.chunkX, holder.chunkZ, in -> {
             puregero.multipaper.externalserverprotocol.RequestChunkPacket.blocker = null; // It doesn't block any chunk loading here

@@ -10,7 +10,7 @@
 # Stages: sync (chat, blocks, gamerules, lists), mechanics (combat, redstone, vehicles, portals, duplication, ...), features
 # (the smaller features), persistence (full restart), latency (50/100/150/200 ms one way with jitter on every link), wan
 # (mechanics, crash recovery and link drops with NA/EU latency), soak (players acting at the border under NA/EU latency
-# while links are dropped), options (configuration options, the built-in proxy and the Velocity plugin).
+# while links are dropped), options (configuration options, the built-in proxy, the password and the Velocity plugin).
 #
 # Destructive tests are isolated: the Master's data (worlds, player data, json lists) and the servers' local world
 # folders are backed up before the run and restored afterwards, and the tests only build in remote areas.
@@ -134,7 +134,7 @@ Write-Host "Data backed up to $backup"
 foreach ($f in $configFiles) { New-Item -ItemType Directory -Force (Split-Path (Join-Path $backup $f)) | Out-Null; Copy-Item (Join-Path $Root $f) (Join-Path $backup $f) }
 function Restore-Config { foreach ($f in $configFiles) { Copy-Item (Join-Path $backup $f) (Join-Path $Root $f) -Force } }
 function Clear-TestEnv {
-    Remove-Item Env:\MULTIPAPER_TEST_JVM, Env:\MULTIPAPER_TEST_MASTER -ErrorAction SilentlyContinue
+    Remove-Item Env:\MULTIPAPER_TEST_JVM, Env:\MULTIPAPER_TEST_MASTER, Env:\MULTIPAPER_MASTER_PASSWORD -ErrorAction SilentlyContinue
     Restore-Config
 }
 
@@ -203,6 +203,13 @@ try {
             Invoke-Node 'mechanics.js' "mechanics $WanLatency ms" $wan
             Invoke-Node 'mechanics.js' "features $WanLatency ms" ($wan + @('--suite', 'features'))
             Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
+
+            # Servers that give up on their connection after 3000 packets, to test what happens then
+            Save-Logs
+            $env:MULTIPAPER_TEST_JVM = '-Dmultipaper.peer.maxunconfirmedpackets=3000'
+            & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5
+            Invoke-Node 'recovery.js' "long interruption $WanLatency ms" ($wan + $control + @('--only', 'C00,C09'))
+            Remove-Item Env:\MULTIPAPER_TEST_JVM
         }
         if ($Stages -contains 'soak') {
             if ($Stages -contains 'wan') { Save-Logs; & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5 }
@@ -252,6 +259,13 @@ try {
         & (Join-Path $Root 'Stop-All.ps1') | Out-Host
         Clear-TestEnv
 
+        $env:MULTIPAPER_MASTER_PASSWORD = 'correct-horse'
+        $env:MULTIPAPER_TEST_JVM = "${m}master-connection.password=correct-horse"
+        Restart-Environment @('Master', 'Server1', 'Server2', 'VelocityTest')
+        Invoke-Node 'options.js' 'password' @('--stage', 'password')
+        & (Join-Path $Root 'Stop-All.ps1') | Out-Host
+        Clear-TestEnv
+
         # The Master as a plugin of the (test) Velocity proxy, with its own new world
         . "$PSScriptRoot\Env.ps1"
         $plugins = Join-Path $Root 'VelocityTest\plugins'
@@ -276,15 +290,13 @@ try {
     $bad = 'Exception|ERROR|Error handling|timed out|Timed out|Failed to|Could not|stopped responding|has not responded|[Dd]uplicate'
     $known = Get-Content (Join-Path $harness 'known-log-lines.txt') | Where-Object { $_ -and $_ -notlike '#*' }
     $lines = foreach ($l in Get-ChildItem $resultsDir -Filter '??-*.log') {
-        $cutAt = $masterAt = [TimeSpan]::FromDays(-1)
+        $cutAt = [TimeSpan]::FromDays(-1)
         foreach ($line in Get-Content $l) {
             $time = if ($line -match '^\[(\d\d:\d\d:\d\d)') { [TimeSpan]$Matches[1] } else { $null }
             # Requests to a server that was killed, or whose link was cut on purpose, may time out
             if ($time -and $line -match 'Lost the connection to external server|has disconnected$') { $cutAt = $time }
-            if ($time -and $line -match 'Lost connection to /') { $masterAt = $time }
             if ($line -cnotmatch $bad) { continue }
-            if ($line -match 'has not responded' -and $time -and ($time - $masterAt).TotalSeconds -lt 60) { continue } # servers pause while the Master is down
-            if ($line -match 'Timed out reading' -and $time -and ($time - $cutAt).TotalSeconds -lt 90) { continue }
+            if ($line -match 'Timed out reading' -and $time -and ($time - $cutAt).TotalSeconds -lt 200) { continue }
             if (-not ($known | Where-Object { $line -match $_ })) { "$($l.Name): $line" }
         }
     }

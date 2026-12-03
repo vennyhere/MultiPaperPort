@@ -37,6 +37,9 @@ public class MultiPaperConfiguration extends ConfigurationPart {
         // """)
         public String masterAddress = "localhost:35353";
 
+        // The password that the master has been started with, empty if it has none
+        public String password = "";
+
         // One day we'll get comments in yaml files
         // @Comment("""
         //

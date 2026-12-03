@@ -1,0 +1,26 @@
+--- a/src/main/java/org/bukkit/craftbukkit/CraftStatistic.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftStatistic.java
+@@ -248,6 +_,7 @@
+         Preconditions.checkArgument(newValue >= 0, "Value must be greater than or equal to 0");
+         net.minecraft.stats.Stat nmsStatistic = CraftStatistic.getNMSStatistic(statistic);
+         manager.setValue(null, nmsStatistic, newValue);
++        puregero.multipaper.MultiPaperStatHandler.onStatSet(player, nmsStatistic, newValue); // MultiPaper
+ 
+         // Update scoreboards
+         if (player != null) {
+@@ -312,6 +_,7 @@
+         }
+         Preconditions.checkArgument(nmsStatistic != null, "The supplied Material %s does not have a corresponding statistic", material);
+         manager.setValue(null, nmsStatistic, newValue);
++        puregero.multipaper.MultiPaperStatHandler.onStatSet(player, nmsStatistic, newValue); // MultiPaper
+ 
+         // Update scoreboards
+         if (player != null) {
+@@ -356,6 +_,7 @@
+         net.minecraft.stats.Stat nmsStatistic = CraftStatistic.getEntityStatistic(statistic, entityType);
+         Preconditions.checkArgument(nmsStatistic != null, "The supplied EntityType %s does not have a corresponding statistic", entityType);
+         manager.setValue(null, nmsStatistic, newValue);
++        puregero.multipaper.MultiPaperStatHandler.onStatSet(player, nmsStatistic, newValue); // MultiPaper
+ 
+         // Update scoreboards
+         if (player != null) {

@@ -73,7 +73,7 @@ public class HelloPacket extends ExternalServerPacket {
             }
             initCompression(connection, supportedCompressionFlags, () -> connection.onConnect.complete(null));
             connection.externalServer.setConnection(connection);
-            onConnect(connection);
+            onConnect(connection, previousConnection != null);
         } else if (previousConnection.nanoTime == nanoTime) {
             // How lucky do you have to be for nano time to be the same?
             LOGGER.info("A new connection to external server " + bungeecordName + " had the same nano time as a previous connection, resending with a new nano time...");
@@ -122,7 +122,7 @@ public class HelloPacket extends ExternalServerPacket {
         }
     }
 
-    private void onConnect(ExternalServerConnection connection) {
+    private void onConnect(ExternalServerConnection connection, boolean reconnected) {
         if (connection.nanoTime != nanoTime) {
             connection.nanoTime = nanoTime;
             connection.sendControl(new HelloPacket(MultiPaperConfiguration.get().masterConnection.myName, nanoTime, connection.getSupportedCompressionFlags(), sessionId));
@@ -131,6 +131,10 @@ public class HelloPacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             for (World world : Bukkit.getWorlds()) {
                 connection.send(new SubscribeToWorldPacket(world.getName()));
+            }
+            TickStatePacket.onConnect(connection);
+            if (reconnected) {
+                puregero.multipaper.MultiPaperResyncHandler.resync(connection.externalServer);
             }
         });
 

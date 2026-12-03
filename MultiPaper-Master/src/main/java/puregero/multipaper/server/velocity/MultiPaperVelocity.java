@@ -47,6 +47,7 @@ public class MultiPaperVelocity {
         this.port = Math.toIntExact(config.getLong("port", Long.valueOf(MultiPaperServer.DEFAULT_PORT)));
         this.balanceNodes = config.getBoolean("balance-nodes", true);
 
+        MultiPaperServer.setPassword(config.getString("password", ""));
         new MultiPaperServer(this.port);
     }
 

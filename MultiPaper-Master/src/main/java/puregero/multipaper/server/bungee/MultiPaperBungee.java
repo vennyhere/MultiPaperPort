@@ -51,10 +51,15 @@ public class MultiPaperBungee extends Plugin implements Listener {
                 configuration.set("balanceNodes", true);
             }
 
+            if (!configuration.contains("password")) {
+                configuration.set("password", "");
+            }
+
             ConfigurationProvider.getProvider(YamlConfiguration.class).save(configuration, new File(getDataFolder(), "config.yml"));
 
             balanceNodes = configuration.getBoolean("balanceNodes", true);
 
+            MultiPaperServer.setPassword(configuration.getString("password", ""));
             new MultiPaperServer(configuration.getInt("port"));
         } catch (IOException e) {
             e.printStackTrace();

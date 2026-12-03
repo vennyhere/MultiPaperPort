@@ -125,6 +125,10 @@ public class MPTest extends JavaPlugin implements Listener {
             }
             case "listname": player(a[2]).setPlayerListName(a[3]); return "ok=1";
             case "stat": player(a[2]).setStatistic(Statistic.CAKE_SLICES_EATEN, Integer.parseInt(a[3])); return "ok=1";
+            case "statget": return "value=" + player(a[2]).getStatistic(Statistic.CAKE_SLICES_EATEN);
+            case "statadd": player(a[2]).incrementStatistic(Statistic.CAKE_SLICES_EATEN, Integer.parseInt(a[3])); return "ok=1";
+            case "advrevoke": { var p = player(a[2]).getAdvancementProgress(Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone"))); for (String c : List.copyOf(p.getAwardedCriteria())) p.revokeCriteria(c); return "ok=1"; }
+            case "tick": { var t = Bukkit.getServerTickManager(); return "rate=" + t.getTickRate() + ";frozen=" + t.isFrozen() + ";stepping=" + t.isStepping() + ";sprinting=" + t.isSprinting() + ";time=" + Bukkit.getWorlds().get(0).getGameTime(); }
             case "perm": player(a[2]).addAttachment(this, "mptest.perm", true); return "ok=1";
             case "winfo": {
                 World w = Bukkit.getWorld(a[2]); int raids = w.getRaids().size();

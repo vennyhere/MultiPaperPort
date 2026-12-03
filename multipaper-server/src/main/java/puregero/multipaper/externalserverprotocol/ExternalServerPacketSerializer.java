@@ -87,6 +87,7 @@ public class ExternalServerPacketSerializer {
         addPacket(LinkResumePacket.class, LinkResumePacket::new);
         addPacket(SkippedPacket.class, SkippedPacket::new);
         addPacket(ProjectileHitResultPacket.class, ProjectileHitResultPacket::new);
+        addPacket(TickStatePacket.class, TickStatePacket::new);
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

@@ -36,7 +36,7 @@ module.exports = async (c) => {
     });
 
     await T('F04', 'Advancements, statistics and player list name sync in real time', async () => {
-        /* like upstream, only grants are synced, not revokes */ await both((s) => cmd(s, `advancement revoke ${A()} everything`)); await sleep(500);
+        await both((s) => cmd(s, `advancement revoke ${A()} everything`)); await sleep(500);
         await cmd(S2, `advancement grant ${A()} only minecraft:story/mine_stone`, /Granted/); await synced('advancement', async (s) => (await info(s, A())).adv === 'true');
         await both((s) => cmd(s, `advancement revoke ${A()} only minecraft:story/mine_stone`)); await sleep(500); await cmd(S1, `advancement grant ${A()} only minecraft:story/mine_stone`, /Granted/); await synced('advancement granted by its own server', async (s) => (await info(s, A())).adv === 'true');
         const n = Date.now() % 1000; let jumps; assert(await until(async () => { jumps = await both(async (s) => num(await info(s, A()), 'stat')); return jumps[0] === jumps[1]; }, 15000, 1000), `jumps before: ${jumps}`); // statistics are sent every 10 seconds
@@ -322,5 +322,42 @@ for (const thing of ['snowball', 'egg']) { await arena(bx); const w = watch(); c
             await until(() => w.a.explosions.length && w.b.explosions.length, 6000, 30); await sleep(1500); w.stop(); assert(w.a.explosions.length === 1 && w.b.explosions.length === 1, `${kind}: explosions seen: ${w.a.explosions.length} and ${w.b.explosions.length}, expected 1`); const h1 = num(await pl(S2, B()), 'health'); assert(h1 < h0, `${kind}: no damage`); assert(w.b.moved > 0.3 && w.a.moved > 0.2, `${kind}: knockback ${w.a.moved.toFixed(2)} and ${w.b.moved.toFixed(2)} blocks`); out.push(`${kind} ${(h0 - h1).toFixed(1)}`); const p = await both((s) => probe(s, `block world ${Math.floor(cx)} ${Y} ${BZ + 8}`)); assert(p[0].type === p[1].type, `${kind}: the servers have different blocks: ${p.map((q) => q.type)}`);
             await both((s) => cmd(s, 'kill @e[type=!player]')); await cmd(S1, `fill ${BX - 16} ${Y} ${BZ} ${BX - 1} ${Y} ${BZ + 15} minecraft:stone`); await cmd(S2, `fill ${BX} ${Y} ${BZ} ${BX + 15} ${Y} ${BZ + 15} minecraft:stone`);
         } await home(); return `one explosion each, damage ${out.join(', ')}`;
+    });
+
+    await T('F40', '/tick applies to all servers: rate, freeze, step and sprint', async () => {
+        const tick = (s) => probe(s, 'tick');
+        try {
+            await cmd(S1, 'tick rate 10', /target tick rate/i); await synced('rate', async (s) => num(await tick(s), 'rate') === 10);
+            await cmd(S2, 'tick rate 20', /target tick rate/i); await synced('rate', async (s) => num(await tick(s), 'rate') === 20);
+            await cmd(S2, 'tick freeze', /frozen/i); await synced('freeze', async (s) => (await tick(s)).frozen === 'true'); await sleep(500);
+            await cmd(S1, `summon minecraft:pig ${BX - 4.5} ${Y + 9} ${BZ + 8.5} {Tags:["tk1"]}`, /Summoned/); await cmd(S2, `summon minecraft:pig ${BX + 4.5} ${Y + 9} ${BZ + 8.5} {Tags:["tk2"]}`, /Summoned/); await sleep(2000);
+            const y = async (t) => (await both(async (s) => (await probe(s, `ents ${t}`)).e[0]?.y)); for (const t of ['tk1', 'tk2']) assert((await y(t)).every((v) => v > Y + 8.5), `${t} moved while frozen: ${await y(t)}`);
+            await cmd(S1, 'tick step 5', /Step/i); await sleep(2500); const s1 = [...await y('tk1'), ...await y('tk2')]; assert(s1.every((v) => v < Y + 8.95 && v > Y + 2), `pigs after 5 steps on both servers: ${s1}`);
+            await sleep(1000); const s2 = [...await y('tk1'), ...await y('tk2')]; assert(s1.every((v, i) => Math.abs(v - s2[i]) < 0.01), `still moving after the steps: ${s1} then ${s2}`);
+            await cmd(S1, 'tick unfreeze', /normal/i); await synced('unfreeze', async (s) => (await tick(s)).frozen === 'false'); assert(await until(async () => [...await y('tk1'), ...await y('tk2')].every((v) => v < Y + 1.5), 6000), 'the pigs do not fall after unfreezing');
+            const t0 = await both(tick); await cmd(S2, 'tick sprint 400'); await until(async () => (await both(tick)).every((q) => q.sprinting === 'false'), 30000, 300); await sleep(500);
+            const t1 = await both(tick); for (const i of [0, 1]) assert(num(t1[i], 'time') - num(t0[i], 'time') >= 400 && t1[i].frozen === 'false' && num(t1[i], 'rate') === 20, `server${i + 1} after the sprint: ${JSON.stringify([t0[i], t1[i]])}`);
+            return 'pigs on both sides stopped, stepped and went on together';
+        } finally { await both((s) => cmd(s, 'tick unfreeze')); await both((s) => cmd(s, 'tick rate 20')); await both((s) => cmd(s, 'kill @e[type=pig]')); }
+    });
+
+    await T('F41', 'Revoked advancements and statistics set by a plugin sync', async () => {
+        const adv = (v) => synced(`advancement ${v}`, async (s) => (await info(s, A())).adv === v), stat = (v, ms) => synced(`statistic ${v}`, async (s) => num(await probe(s, `statget ${A()}`), 'value') === v, ms);
+        await cmd(S1, `advancement revoke ${A()} everything`); await adv('false');
+        for (const s of [S1, S2]) {
+            await cmd(s, `advancement grant ${A()} only minecraft:story/mine_stone`, /Granted/); await adv('true'); await cmd(s, `advancement revoke ${A()} only minecraft:story/mine_stone`, /Revoked/); await adv('false');
+            await cmd(s, `advancement grant ${A()} only minecraft:story/mine_stone`, /Granted/); await adv('true'); await probe(s, `advrevoke ${A()}`); await adv('false');
+            await probe(s, `statadd ${A()} 3`); await probe(s, `stat ${A()} 40`); await stat(40, 3000); await probe(s, `statadd ${A()} 2`); await stat(42, 15000); await probe(s, `stat ${A()} 7`); await stat(7, 3000);
+            await sleep(11000); await stat(7, 1000);
+        }
+        return 'from both servers, also after the 10 seconds in which increases are collected';
+    });
+
+    await T('F42', 'setVelocity of a plugin on an entity of the other server', async () => {
+        const out = []; await both((s) => cmd(s, 'kill @e[type=!player]')); for (const [own, other, x, t] of [[S1, S2, BX - 6.5, 'sv1'], [S2, S1, BX + 6.5, 'sv2']]) for (const kind of ['cow', 'item']) {
+            const tag = t + kind; await cmd(own, `summon minecraft:${kind} ${x} ${Y + 1} ${BZ + 8.5} {Tags:["${tag}"]${kind === 'item' ? ',Item:{id:"minecraft:stick",count:1},PickupDelay:32767' : ''}}`, /Summoned/); assert(await until(async () => (await both((s) => probe(s, `ents ${tag}`))).every((q) => q.count === '1'), 8000), `${tag} is not on both servers`); await sleep(800);
+            let top = [0, 0]; await probe(other, `vel ${tag} 0 0.9 0`); const end = Date.now() + 3000; while (Date.now() < end) { const q = await both((s) => probe(s, `ents ${tag}`)); top = top.map((v, i) => Math.max(v, (q[i].e[0]?.y || 0) - Y - 1)); }
+            assert(top.every((v) => v > 1.5), `${kind} of ${own} rose ${top.map((v) => v.toFixed(2))} blocks`); out.push(`${kind} ${top[0].toFixed(1)}`); await both((s) => cmd(s, `kill @e[tag=${tag}]`));
+        } return `thrown up: ${out.join(', ')} blocks`;
     });
 };

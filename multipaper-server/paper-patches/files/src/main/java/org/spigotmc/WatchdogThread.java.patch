@@ -1,5 +1,21 @@
 --- a/src/main/java/org/spigotmc/WatchdogThread.java
 +++ b/src/main/java/org/spigotmc/WatchdogThread.java
+@@ -51,6 +_,15 @@
+         WatchdogThread.instance.lastTick = WatchdogThread.monotonicMillis();
+     }
+ 
++    // MultiPaper start - paused while we're waiting for the master
++    public static void tickIfStarted() {
++        WatchdogThread watchdog = WatchdogThread.instance;
++        if (watchdog != null && watchdog.lastTick != 0) {
++            watchdog.lastTick = WatchdogThread.monotonicMillis();
++        }
++    }
++    // MultiPaper end
++
+     public static void doStop() {
+         if (WatchdogThread.instance != null) {
+             WatchdogThread.instance.stopping = true;
 @@ -75,14 +_,14 @@
                  this.lastEarlyWarning = currentTime;
                  if (isLongTimeout) {

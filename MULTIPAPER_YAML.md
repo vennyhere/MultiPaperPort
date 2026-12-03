@@ -15,6 +15,11 @@ one server use '127.0.0.1' and another use '192.168.0.5'. They must both be set
 to '192.168.0.5'. This can also be set using
 `java -Dmultipaper.master-connection.master-address=127.0.0.1:35353 -jar multipaper.jar`.
 
+`password`  
+The password of the Master, empty if it has none. The Master reads its password
+from `master-password.txt` in its directory, or from the environment variable
+`MULTIPAPER_MASTER_PASSWORD`.
+
 `advertise-to-built-in-proxy`  
 Whether to let players join this server using the Master's built-in proxy.
 

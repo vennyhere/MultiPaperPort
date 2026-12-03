@@ -23,9 +23,11 @@ import java.util.UUID;
 public class PlayerStatsIncreasePacket extends ExternalServerPacket {
     private final UUID uuid;
     private final HashMap<Stat<?>, Integer> stats;
+    private final boolean set; // Replace the values instead of adding to them
     private ByteBuf cache;
 
-    public PlayerStatsIncreasePacket(Player player, HashMap<Stat<?>, Integer> stats) {
+    public PlayerStatsIncreasePacket(Player player, HashMap<Stat<?>, Integer> stats, boolean set) {
+        this.set = set;
         this.uuid = player.getUUID();
         this.stats = stats;
 
@@ -38,6 +40,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
 
     public PlayerStatsIncreasePacket(FriendlyByteBuf in) {
         uuid = in.readUUID();
+        set = in.readBoolean();
 
         int length = in.readInt();
         this.stats = MultiPaperStatHandler.hashMapPool.acquire();
@@ -74,6 +77,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
         Set<Map.Entry<Stat<?>, Integer>> entries = stats.entrySet();
 
         out.writeUUID(uuid);
+        out.writeBoolean(set);
         out.writeInt(entries.size());
 
         for (Map.Entry<Stat<?>, Integer> entry : entries) {
@@ -90,7 +94,7 @@ public class PlayerStatsIncreasePacket extends ExternalServerPacket {
 
             if (player != null) {
                 stats.forEach((stat, value) -> {
-                    int newValue = (int) Math.min((long) player.getStats().getValue(stat) + (long) value, 2147483647L);
+                    int newValue = set ? value : (int) Math.min((long) player.getStats().getValue(stat) + (long) value, 2147483647L);
                     player.getStats().setValue(player, stat, newValue);
                 });
             }

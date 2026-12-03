@@ -21,9 +21,29 @@ public class MultiPaperStatHandler {
         stats.put(stat, newValue);
     }
 
+    /**
+     * The statistic now has this value on every server, whatever it was before
+     */
+    public static void onStatSet(@org.jspecify.annotations.Nullable Player player, Stat<?> stat, int value) {
+        if (player == null) {
+            return;
+        }
+
+        HashMap<Stat<?>, Integer> increases = statIncreases.get(player);
+        if (increases != null) {
+            increases.remove(stat); // Already included
+        }
+
+        HashMap<Stat<?>, Integer> stats = hashMapPool.acquire();
+        stats.put(stat, value);
+        MultiPaper.broadcastPacketToExternalServers(new PlayerStatsIncreasePacket(player, stats, true));
+        stats.clear();
+        hashMapPool.release(stats);
+    }
+
     public static void sendIncreases() {
         statIncreases.forEach((player, stats) -> {
-            MultiPaper.broadcastPacketToExternalServers(new PlayerStatsIncreasePacket(player, stats));
+            MultiPaper.broadcastPacketToExternalServers(new PlayerStatsIncreasePacket(player, stats, false));
 
             stats.clear();
             hashMapPool.release(stats);

@@ -59,3 +59,11 @@
                  // Paper start - Add Adventure message to PlayerAdvancementDoneEvent
                  final net.kyori.adventure.text.Component message = advancement.value().display().flatMap(info -> {
                      return java.util.Optional.ofNullable(
+@@ -214,6 +_,7 @@
+         AdvancementProgress orStartProgress = this.getOrStartProgress(advancement);
+         boolean isDone = orStartProgress.isDone();
+         if (orStartProgress.revokeProgress(criterionKey)) {
++            puregero.multipaper.externalserverprotocol.AdvancementGrantProgressPacket.onAdvancementRevokeProgress(this.player, advancement, criterionKey); // MultiPaper
+             this.registerListeners(advancement);
+             this.progressChanged.add(advancement);
+             flag = true;

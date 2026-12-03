@@ -98,6 +98,14 @@
      }
  
      // CraftBukkit start - moved bed result checks from below into separate method
+@@ -2095,6 +_,7 @@
+ 
+     @Override
+     public void resetStat(Stat<?> stat) {
++        if (puregero.multipaper.MultiPaper.isRealPlayer(this)) puregero.multipaper.MultiPaperStatHandler.onStatSet(this, stat, 0); // MultiPaper
+         this.stats.setValue(this, stat, 0);
+         this.level().getCraftServer().getScoreboardManager().forAllObjectives(stat, this, ScoreAccess::reset); // CraftBukkit - Get our scores instead
+     }
 @@ -2160,6 +_,20 @@
          return this.disconnected;
      }

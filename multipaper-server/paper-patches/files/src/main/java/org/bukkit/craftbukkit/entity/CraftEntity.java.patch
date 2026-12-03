@@ -9,6 +9,14 @@
      // Paper start - Folia shedulers
      public final io.papermc.paper.threadedregions.EntityScheduler taskScheduler = new io.papermc.paper.threadedregions.EntityScheduler(this);
      private final io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler apiScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaEntityScheduler(this);
+@@ -226,6 +_,7 @@
+         // Paper end
+         this.entity.setDeltaMovement(CraftVector.toVec3(velocity));
+         this.entity.hurtMarked = true;
++        puregero.multipaper.externalserverprotocol.AddDeltaMovementPacket.onSetVelocity(this.entity, this.entity.getDeltaMovement()); // MultiPaper
+     }
+ 
+     /**
 @@ -329,6 +_,12 @@
              }
          }

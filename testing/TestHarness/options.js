@@ -1,6 +1,6 @@
 // Tests for MultiPaper's configuration options and the other ways to run the Master. Started by Test-All.ps1, which
 // restarts the servers with the needed options first.
-// usage: node options.js --stage sync|builtin|haproxy|plugin [--port 25575] [--out file]
+// usage: node options.js --stage sync|builtin|haproxy|plugin|password [--port 25575] [--out file]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -88,6 +88,19 @@ const stages = {
     async plugin() {
         await test('V01', 'Master running as a Velocity plugin', async () => { await join('mpVel'); return 'both servers connected to it, players joined'; });
         await test('V02', 'Gameplay sync with the Velocity plugin', gameplay);
+    },
+    async password() {
+        await test('A01', 'Master with a password: servers that know it connect', async () => { assert(/with a password/.test(fs.readFileSync(logFile('Master'), 'utf8')), 'the Master has no password'); await join('mpPwd'); return gameplay(); });
+        await test('A02', 'Servers with a wrong password or without one are refused', async () => {
+            a.quit(); b.quit(); await sleep(1500); /* starting servers blocks this process, the bots would time out */ const jvm = process.env.MULTIPAPER_TEST_JVM, master = () => fs.readFileSync(logFile('Master'), 'utf8'), started = () => (master().match(/server2 \(.*\) has started/g) || []).length, refused = () => (master().match(/Refused the connection from .*server2.*wrong password/g) || []).length, n = started();
+            for (const wrong of ['-Dmultipaper.master-connection.password=other', '-Dmultipaper.master-connection.password=']) {
+                ps('Stop-All.ps1', '-Only', S2); process.env.MULTIPAPER_TEST_JVM = wrong; const r = refused();
+                try { ps('Start-All.ps1', '-Only', S2, '-TimeoutSeconds', '25'); assert(false, 'server2 started'); } catch (e) { if (!e.status) throw e; }
+                assert(refused() > r, 'nothing in the log of the Master'); assert(/has refused the password/.test(fs.readFileSync(logFile(S2), 'utf8')), 'nothing in the log of server2'); ps('Stop-All.ps1', '-Only', S2, '-TimeoutSeconds', '5');
+            }
+            assert(started() === n, 'the Master accepted server2');
+            process.env.MULTIPAPER_TEST_JVM = jvm; ps('Start-All.ps1', '-Only', S2); await join('mpPwd'); await gameplay(); return 'both logs say why, the right password works again';
+        });
     },
 };
 

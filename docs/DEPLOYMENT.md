@@ -8,8 +8,12 @@ You need Java 21, one `MultiPaper-Master-1.21.11.jar`, one `MultiPaper-1.21.11.j
 1. Put the jar in its own directory. The worlds, player data, `ops.json`, `whitelist.json` and ban lists are stored there.
    To use an existing world, copy its folders into this directory (`world`, `world_nether`, `world_the_end`).
 2. Start it with the address the servers can reach it on: `java -jar MultiPaper-Master-1.21.11.jar 10.0.0.1:35353`
-3. Do not expose this port to the internet. The Master has no password: anyone who can connect to it can read and change the worlds.
+3. Set a password if the servers are not all on the same machine: put it in a file `master-password.txt` next to the jar, or in the
+   environment variable `MULTIPAPER_MASTER_PASSWORD` (as a plugin: `password` in its configuration). Without a password, anyone who can connect to this port can read and
+   change the worlds, and the Master warns about it when it starts.
+4. Still do not expose the port to the internet. The password keeps strangers out, but the traffic is not encrypted.
    Use a private network, a VPN or a firewall that only allows your servers.
+5. Let the Master restart by itself if it ever crashes, with a service or a loop in its start script. The servers wait for it.
 
 Console commands: `exit` stops only the Master, `shutdown` stops all servers and then the Master.
 
@@ -19,8 +23,8 @@ Other ways to run it: as a Velocity or BungeeCord plugin (put the jar in `plugin
 ## 2. Servers
 
 1. Start each server once, accept the EULA in `eula.txt` and stop it.
-2. `multipaper.yml`: set `master-connection.my-name` (unique, the same name as in Velocity) and `master-connection.master-address`.
-   All servers must use the same Master address. Every option is explained in [MULTIPAPER_YAML.md](../MULTIPAPER_YAML.md).
+2. `multipaper.yml`: set `master-connection.my-name` (unique, the same name as in Velocity) and `master-connection.master-address`,
+   and `master-connection.password` if the Master has one. All servers must use the same Master address. Every option is explained in [MULTIPAPER_YAML.md](../MULTIPAPER_YAML.md).
 3. Servers also connect to each other, on their normal Minecraft ports. If a server listens on all interfaces, or other servers
    reach it on a different address, start it with `-Dserver.address=<address the other servers use>`.
 4. Behind Velocity: `online-mode=false` in `server.properties` and `proxies.velocity.enabled`, `online-mode` and `secret` in
@@ -56,19 +60,14 @@ names as in `multipaper.yml`.
 | Failure | Result |
 |---|---|
 | A server crashes | The other servers take over its chunks within about a second. Its players can join another server. Like on a normal server, what changed since the last autosave of its own players and chunks is lost, except for chunks that another server had loaded. |
-| The Master stops or crashes | All servers pause until it is back, then continue with the players still online. The spigot watchdog (`timeout-time`, 60 seconds) still applies: raise it if the Master may take longer to start. |
+| The Master stops or crashes | All servers pause until it is back, then continue with the players still online. Tested with 80 seconds. Nothing is lost, and the watchdog does not stop the servers in the meantime. |
 | The link to the Master drops | The server pauses, reconnects and keeps its chunks. |
-| The link between two servers drops | Both keep running. Updates are kept and sent after reconnecting, for at most 60 seconds. After that the servers no longer see each other's players, until one of them restarts. |
+| The link between two servers drops | Both keep running. Updates are kept and sent after reconnecting, as long as the Master sees both servers running and fewer than a million updates are waiting. After that, or if the Master is unreachable as well for more than 60 seconds, they continue separately and connect again as soon as they can. Every chunk then continues with the blocks, containers and mobs of the server that owns it. |
 
-## Known limitations
+## Good to know
 
-These are the same as in upstream MultiPaper 1.20.1, unless noted otherwise.
-
-- `/tick` (freeze, rate, step) only affects the server it is run on. It did not exist in 1.20.1.
-- Revoking an advancement, or setting a statistic to a fixed value with a plugin, is not sent to other servers. Granting an
-  advancement is, and statistics are added up every 10 seconds.
-- A plugin's `setVelocity` on a mob that another server owns has no effect. Teleporting, damaging and killing it works.
-- While two servers have no connection for more than 60 seconds, both keep changing the world. Chunks that both have loaded can then differ
-  until they are unloaded.
-- A redstone machine that spans chunks of two servers is moved to one server when it runs. This costs a round trip to the Master the first time.
-- The Master is a single point of failure and has no authentication.
+- A redstone machine that spans chunks of two servers is moved to one server when it runs. This costs a round trip to the Master the
+  first time. It is how MultiPaper keeps the machine exact.
+- The Master is the one part that cannot be doubled: while it is away, all servers pause. Put it on the most reliable machine.
+- A mob that walks into the chunks of another server during an interruption that is too long to be caught up with (see the
+  last line of the table) can be lost. Players and their items are not affected by this.

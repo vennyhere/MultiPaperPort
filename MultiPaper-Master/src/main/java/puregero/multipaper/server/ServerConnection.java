@@ -28,6 +28,7 @@ public class ServerConnection extends MasterBoundMessageHandler {
     private String host;
     private UUID uuid;
     private volatile boolean replaced = false;
+    private boolean authenticated = false; // Only used by the channel's own thread
 
     /**
      * This connection map may include dead servers! Check if a server is alive
@@ -103,6 +104,13 @@ public class ServerConnection extends MasterBoundMessageHandler {
 
     @Override
     public void handle(HelloMessage message) {
+        if (!MultiPaperServer.isCorrectPassword(message)) {
+            System.out.println("Refused the connection from " + getAddress() + " (" + message.name + "): wrong password");
+            channel.writeAndFlush(new SetSecretMessage("")).addListener(future -> channel.close());
+            return;
+        }
+        authenticated = true;
+
         name = message.name;
         host = ((InetSocketAddress) getAddress()).getAddress().getHostAddress();
         uuid = message.serverUuid;
@@ -155,6 +163,10 @@ public class ServerConnection extends MasterBoundMessageHandler {
 
     @Override
     public boolean onMessage(MasterBoundMessage message) {
+        if (!authenticated && !(message instanceof HelloMessage)) {
+            return true; // It's being closed, or it's somebody who isn't a server at all
+        }
+
         if (replaced) {
             return true; // The server sends everything that matters again on its new connection
         }

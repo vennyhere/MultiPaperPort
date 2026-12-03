@@ -36,8 +36,9 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     private static final Logger LOGGER = LogManager.getLogger(ExternalServerConnection.class.getSimpleName());
 
     private static final long LINK_TIMEOUT_MS = 20_000;
-    private static final long RESUME_TIMEOUT_MS = 60_000;
-    private static final int MAX_UNCONFIRMED_PACKETS = 1_000_000;
+    // If the master says that the other server is running, we keep waiting for it until there are too many packets
+    private static final long RESUME_TIMEOUT_MS = Long.getLong("multipaper.peer.resumetimeout", 60_000);
+    private static final int MAX_UNCONFIRMED_PACKETS = Integer.getInteger("multipaper.peer.maxunconfirmedpackets", 1_000_000);
     private static final String RESUME_PREFIX = "resume=";
     private static final Map<String, ExternalServerConnection> SESSIONS = new ConcurrentHashMap<>();
 
@@ -378,7 +379,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
             long lostFor = System.currentTimeMillis() - lostAt;
             // The master tells us every second which servers are alive, unless we've lost the master as well
             boolean peerIsDead = lostFor > 6000 && !externalServer.isAlive() && MultiPaper.getConnection().isActiveFor(10_000);
-            if (lostFor > RESUME_TIMEOUT_MS || peerIsDead || isStopping()) {
+            if ((lostFor > RESUME_TIMEOUT_MS && !(externalServer.isAlive() && MultiPaper.getConnection().isActiveFor(10_000))) || peerIsDead || isStopping()) {
                 terminate();
             } else if (host != null && !channel.isOpen()) {
                 tryToResume();
@@ -406,7 +407,7 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
             if (future.isSuccess()) {
                 sendMinecraftHandshake(future.channel(), host + "\00" + RESUME_PREFIX + sessionId, MultiPaper.getConnection().secret, port, () -> resumeOn(future.channel()));
                 scheduleResume();
-            } else if (future.cause() instanceof java.net.ConnectException && !(future.cause() instanceof io.netty.channel.ConnectTimeoutException)) {
+            } else if (future.cause() instanceof java.net.ConnectException && !(future.cause() instanceof io.netty.channel.ConnectTimeoutException) && !externalServer.isAlive()) {
                 terminate(); // Nothing is listening on its port, the other server isn't running any more
             } else {
                 scheduleResume();
@@ -499,7 +500,10 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
         if (sessionId != null) SESSIONS.remove(sessionId, this);
         if (keepAliveTask != null) keepAliveTask.cancel(false);
         if (channel != null) channel.close();
-        if (externalServer != null) LOGGER.info("External server " + externalServer.getName() + " has disconnected");
+        if (externalServer != null) {
+            LOGGER.info("External server " + externalServer.getName() + " has disconnected");
+            scheduleNewConnection();
+        }
 
         MultiPaper.runSync(() -> {
             for (ServerPlayer player : List.copyOf(DedicatedServer.getServer().getPlayerList().players)) {
@@ -507,6 +511,26 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
                     player.connection.disconnect(net.minecraft.network.chat.Component.literal("External server disconnected"), io.papermc.paper.connection.DisconnectionReason.UNKNOWN);
                 }
             }
+        });
+    }
+
+    /**
+     * If the other server is still running, we've only lost sight of each other: start again with a new connection
+     */
+    private void scheduleNewConnection() {
+        if (host == null) return; // The server that has opened the connection does this
+
+        CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS).execute(() -> {
+            if (isStopping() || externalServer.getConnection() != this) return; // There's a new connection
+            if (externalServer.getLastAlive() < System.currentTimeMillis() - 8000 && MultiPaper.getConnection().isActiveFor(10_000)) {
+                return; // It has stopped. If it starts again, it'll connect to us
+            }
+
+            if (externalServer.isAlive() && MultiPaper.getConnection().isActiveFor(5000)) {
+                LOGGER.info("External server " + externalServer.getName() + " is still running, connecting again...");
+                MultiPaper.getConnection().connectToExternalServer(host, port);
+            }
+            scheduleNewConnection();
         });
     }
 

@@ -122,6 +122,19 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - **Projectiles, items, orbs, TNT and falling blocks of another server** are sent to players when an update arrives, not again every 10 or
   20 ticks. The old position made arrows jump back by up to a second of flight (`isMovedByOtherServer`).
 
+- **`/tick`** and the tick manager of the API apply to all servers (`TickStatePacket`). A server that starts later joins in. Every server
+  runs its own sprint.
+- **Advancements and statistics**: revoking an advancement and setting a statistic to a fixed value are sent as well, upstream only sends
+  grants and increases.
+- **`Entity.setVelocity`** on an entity of another server is sent to that server (`AddDeltaMovementPacket` with `set`).
+- **Long interruptions between servers.** A server keeps the packets for as long as the Master sees the other one running, up to a million
+  (`multipaper.peer.maxunconfirmedpackets`). Without the Master it gives up after 60 seconds (`multipaper.peer.resumetimeout`, milliseconds).
+  Then the side that had opened the connection tries a new one every 5 seconds, and `MultiPaperResyncHandler` continues with the chunks and
+  entities of the owner. If nobody owns a chunk, the server whose name comes first decides.
+- **Long Master outages.** While the server waits, `MultiPaperConnection.pauseWatchdog` keeps the spigot watchdog quiet and pings the players,
+  whose clients and proxies would time out after 30 seconds.
+- **Master password** (optional). `HelloMessage` carries an HMAC of the server's name and id. The Master ignores everything before a correct one.
+
 - **Signs** use the chunk of the sign, not of the player, to find the server that must handle the edit.
 - **Points of interest**: whether a section is part of a village is updated when another server's villager claims a job site.
 - **File sync** compares paths with forward slashes, it never matched a directory on Windows.

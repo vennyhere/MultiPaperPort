@@ -1,0 +1,61 @@
+--- a/net/minecraft/server/ServerTickRateManager.java
++++ b/net/minecraft/server/ServerTickRateManager.java
+@@ -28,6 +_,7 @@
+     @Override
+     public void setFrozen(boolean frozen) {
+         super.setFrozen(frozen);
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onStateChange(this); // MultiPaper
+         this.updateStateToClients();
+     }
+ 
+@@ -44,6 +_,7 @@
+             return false;
+         } else {
+             this.frozenTicksToRun = ticks;
++            puregero.multipaper.externalserverprotocol.TickStatePacket.onStep(ticks); // MultiPaper
+             this.updateStepTicks();
+             return true;
+         }
+@@ -52,6 +_,7 @@
+     public boolean stopStepping() {
+         if (this.frozenTicksToRun > 0) {
+             this.frozenTicksToRun = 0;
++            puregero.multipaper.externalserverprotocol.TickStatePacket.onStep(0); // MultiPaper
+             this.updateStepTicks();
+             return true;
+         } else {
+@@ -61,6 +_,7 @@
+ 
+     public boolean stopSprinting() {
+         if (this.remainingSprintTicks > 0L) {
++            puregero.multipaper.externalserverprotocol.TickStatePacket.onSprint(0); // MultiPaper
+             this.finishTickSprint();
+             return true;
+         } else {
+@@ -81,7 +_,8 @@
+         this.scheduledCurrentSprintTicks = sprintTime;
+         this.remainingSprintTicks = sprintTime;
+         this.previousIsFrozen = this.isFrozen();
+-        this.setFrozen(false);
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onSprint(sprintTime); // MultiPaper
++        puregero.multipaper.externalserverprotocol.TickStatePacket.runLocally(() -> this.setFrozen(false)); // MultiPaper - every server does this when it starts its sprint
+         return flag;
+     }
+ 
+@@ -97,7 +_,7 @@
+         this.silent = false;
+         // Paper end - silence feedback when API requests sprint
+         this.remainingSprintTicks = 0L;
+-        this.setFrozen(this.previousIsFrozen);
++        puregero.multipaper.externalserverprotocol.TickStatePacket.runLocally(() -> this.setFrozen(this.previousIsFrozen)); // MultiPaper - every server does this when its sprint ends
+         this.server.onTickRateChanged();
+     }
+ 
+@@ -122,6 +_,7 @@
+     public void setTickRate(float tickRate) {
+         super.setTickRate(tickRate);
+         this.server.onTickRateChanged();
++        puregero.multipaper.externalserverprotocol.TickStatePacket.onStateChange(this); // MultiPaper
+         this.updateStateToClients();
+     }
+ 

@@ -20,22 +20,37 @@ public class AddDeltaMovementPacket extends ExternalServerPacket {
     private final UUID world;
     private final UUID entityUUID;
     private final Vec3 velocity;
+    private final boolean set;
 
-    public AddDeltaMovementPacket(ServerLevel level, Entity entity, Vec3 velocity) {
+    public AddDeltaMovementPacket(ServerLevel level, Entity entity, Vec3 velocity, boolean set) {
+        this.set = set;
         this.world = level.getWorld().getUID();
         this.entityUUID = entity.getUUID();
         this.velocity = velocity;
     }
 
     public static void broadcast(Entity entity, Vec3 velocity) {
+        broadcast(entity, velocity, false);
+    }
+
+    /**
+     * A plugin has set the velocity of an entity. Only the server that moves the entity can do something with that.
+     */
+    public static void onSetVelocity(Entity entity, Vec3 velocity) {
+        if (!(entity instanceof net.minecraft.world.entity.player.Player) && entity.level() instanceof ServerLevel && MultiPaperEntitiesHandler.shouldSyncEntity(entity)) {
+            broadcast(entity, velocity, true);
+        }
+    }
+
+    private static void broadcast(Entity entity, Vec3 velocity, boolean set) {
         if (!handlingPacket) {
             Entity controller = MultiPaperEntitiesHandler.getControllingPassenger(entity);
             if (controller instanceof ExternalPlayer externalPlayer) {
-                externalPlayer.externalServerConnection.send(new AddDeltaMovementPacket((ServerLevel) entity.level(), entity, velocity));
+                externalPlayer.externalServerConnection.send(new AddDeltaMovementPacket((ServerLevel) entity.level(), entity, velocity, set));
             } else {
                 NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(entity);
                 if (newChunkHolder != null && newChunkHolder.externalOwner != null && newChunkHolder.externalOwner.getConnection() != null) {
-                    newChunkHolder.externalOwner.getConnection().send(new AddDeltaMovementPacket((ServerLevel) entity.level(), entity, velocity));
+                    newChunkHolder.externalOwner.getConnection().send(new AddDeltaMovementPacket((ServerLevel) entity.level(), entity, velocity, set));
                 }
             }
         }
@@ -45,6 +60,7 @@ public class AddDeltaMovementPacket extends ExternalServerPacket {
         this.world = in.readUUID();
         this.entityUUID = in.readUUID();
         this.velocity = new Vec3(in.readDouble(), in.readDouble(), in.readDouble());
+        this.set = in.readBoolean();
     }
 
     @Override
@@ -54,6 +70,7 @@ public class AddDeltaMovementPacket extends ExternalServerPacket {
         out.writeDouble(this.velocity.x);
         out.writeDouble(this.velocity.y);
         out.writeDouble(this.velocity.z);
+        out.writeBoolean(this.set);
     }
 
     @Override
@@ -65,7 +82,12 @@ public class AddDeltaMovementPacket extends ExternalServerPacket {
                 if (world instanceof CraftWorld craftWorld) {
                     Entity entity = craftWorld.getHandle().getEntity(entityUUID);
                     if (entity != null) {
-                        entity.addDeltaMovement(velocity);
+                        if (set) {
+                            entity.setDeltaMovement(velocity);
+                            entity.hurtMarked = true;
+                        } else {
+                            entity.addDeltaMovement(velocity);
+                        }
                     }
                 }
             } finally {

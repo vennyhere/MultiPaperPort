@@ -1,2 +1,4 @@
 port = 35353
 balance-nodes = true
+# Every server needs the same password in master-connection.password in its multipaper.yml
+password = ""

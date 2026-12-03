@@ -122,7 +122,7 @@ async function masterOutage(how) {
         return 'both servers see the same world again';
     });
 
-    if (!only || only.includes('C06')) await test('C06', 'Disconnected server-to-server link recovers', async () => {
+    const linkOutage = async (outage) => {
         if (!args.control) return 'skipped, needs the latency proxy (covered by the WAN run)';
         const ctl = (q) => fetch(`http://127.0.0.1:${args.control}/${q}`);
         const before = invCount(b, 'amethyst_shard');
@@ -134,7 +134,7 @@ async function masterOutage(how) {
             await cmd(S2, `setblock ${BX + 2 + (i % 10)} ${Y + 5 + Math.floor(i / 10)} ${BZ + 3} minecraft:${['red', 'lime', 'blue'][i % 3]}_wool`);
         }
         await cmd(S1, `give ${b.username} minecraft:amethyst_shard 5`, /Gave/);
-        await sleep(3000);
+        await sleep(outage);
         await ctl('block?on=0&port=25566,25567');
         assert(await until(() => invCount(b, 'amethyst_shard') === before + 5, 20000), `items given during the outage: ${invCount(b, 'amethyst_shard') - before}, expected 5`);
         await sleep(2000);
@@ -150,7 +150,37 @@ async function masterOutage(how) {
         assert(a.players[b.username]?.entity && b.players[a.username]?.entity, 'players do not see each other');
         await syncWorks('l');
         return 'link resumed, nothing lost or repeated, players stayed online';
-    });
+    };
+    if (!only || only.includes('C06')) await test('C06', 'Disconnected server-to-server link recovers', () => linkOutage(3000));
+    if (!only || only.includes('C07')) await test('C07', 'Servers without a connection to each other for 90 seconds continue where they were', () => linkOutage(90000));
+
+    if (!only || only.includes('C08')) await test('C08', 'Master away for 80 seconds: servers and players wait for it', () => masterOutage(async () => { await kill('Master'); await sleep(80000); }));
+
+    // Needs servers that give up early: -Dmultipaper.peer.maxunconfirmedpackets=3000
+    if (only && only.includes('C09')) await test('C09', 'Servers that have given up on their connection find each other again with the same world', async () => {
+        const ctl = (q) => fetch(`http://127.0.0.1:${args.control}/${q}`);
+        const gone = () => [count(S1, /External server server2 has disconnected/g), count(S2, /External server server1 has disconnected/g)];
+        const up = () => [count(S1, /Connected to external server server2/g), count(S2, /Connected to external server server1/g)];
+        for (const [s, x, t] of [[S1, BX - 12.5, 'rs1'], [S2, BX + 12.5, 'rs2']]) for (let i = 0; i < 4; i++) await cmd(s, `summon minecraft:armor_stand ${x} ${Y + 1} ${BZ + 2.5 + i} {Tags:["${t}","n${i}"]}`, /Summoned/);
+        await cmd(S1, `setblock ${BX - 3} ${Y + 1} ${BZ + 10} minecraft:chest{Items:[{Slot:4b,id:"minecraft:diamond",count:10}]}`); await cmd(S2, `setblock ${BX + 5} ${Y + 1} ${BZ + 10} minecraft:chest{Items:[{Slot:4b,id:"minecraft:diamond",count:10}]}`);
+        await sleep(1500); for (const t of ['rs1', 'rs2']) assert((await both((s) => probe(s, `ents ${t}`))).every((q) => q.count === '4'), `${t} are not on both servers`);
+        const g0 = gone(), u0 = up();
+        await ctl('block?on=1&port=25566,25567'); await ctl('drop?port=25566,25567');
+        let n = 0; const busy = setInterval(() => { for (const [s, x] of [[S1, BX - 16], [S2, BX]]) { const f = n++; cmd(s, `fill ${x} ${Y + 10} ${BZ} ${x + 15} ${Y + 10} ${BZ + 15} minecraft:${f % 4 < 2 ? 'glass' : 'air'}`); } }, 500);
+        const ok = await until(() => { const g = gone(); return g[0] > g0[0] && g[1] > g0[1]; }, 150000, 500); clearInterval(busy); assert(ok, 'the servers never gave up');
+        // Changes that only one server knows about. The version of the server that owns the chunk is the one that stays
+        const ownerOf = async (c) => ((await probe(S1, `owner ${W} ${c} ${ZC}`)).owner !== 'local' && (await probe(S2, `owner ${W} ${c} ${ZC}`)).owner === 'local' ? S2 : S1), west = await ownerOf(BC - 1), east = await ownerOf(BC);
+        for (let i = 0; i < 40; i++) for (const [s, x] of [[west, BX - 14], [east, BX + 2]]) await cmd(s, `setblock ${x + (i % 10)} ${Y + 5 + Math.floor(i / 10)} ${BZ + 3} minecraft:${['orange', 'pink', 'cyan'][i % 3]}_wool`);
+        await cmd(west, `item replace block ${BX - 3} ${Y + 1} ${BZ + 10} container.5 with minecraft:diamond 7`); await cmd(east, `item replace block ${BX + 5} ${Y + 1} ${BZ + 10} container.5 with minecraft:diamond 8`);
+        for (const [s, t, x] of [[west, 'rs1', BX - 12.5], [east, 'rs2', BX + 12.5]]) { await cmd(s, `kill @e[tag=${t},tag=n0]`); await cmd(s, `tp @e[tag=${t},tag=n1] ${x} ${Y + 1} ${BZ + 14.5}`); await cmd(s, `summon minecraft:armor_stand ${x} ${Y + 1} ${BZ + 12.5} {Tags:["${t}","n4"]}`); }
+        await ctl('block?on=0&port=25566,25567');
+        assert(await until(() => { const u = up(); return u[0] > u0[0] && u[1] > u0[1]; }, 40000, 500), 'the servers did not connect again'); await sleep(6000);
+        const h = await both((s) => probe(s, `hash ${W} ${BX - 16} ${Y} ${BZ} ${BX + 15} ${Y + 10} ${BZ + 15}`)); assert(h[0].hash === h[1].hash, 'servers see different worlds');
+        for (const [x, v] of [[BX - 3, '17'], [BX + 5, '18']]) { const q = await both((s) => probe(s, `block ${W} ${x} ${Y + 1} ${BZ + 10}`)); assert(q.every((r) => r.items === v), `chest: ${q.map((r) => r.items)}, expected ${v}`); }
+        for (const t of ['rs1', 'rs2']) { const q = await both((s) => probe(s, `ents ${t}`)), l = q.map((r) => r.e.map((e) => `${e.uuid} ${e.x.toFixed(1)} ${e.z.toFixed(1)}`).sort().join()); assert(q[0].count === '4' && l[0] === l[1], `${t}: ${l.join(' | ')}`); }
+        assert(await until(() => a.players[b.username]?.entity && b.players[a.username]?.entity, 20000), 'players do not see each other');
+        await syncWorks('g'); return `new connection, same blocks, chests and entities on both servers (west changed on ${west}, east on ${east})`;
+    }, 400000);
 
     for (const p of [a, b]) if (!p.gone) p.quit();
     await sleep(2000);

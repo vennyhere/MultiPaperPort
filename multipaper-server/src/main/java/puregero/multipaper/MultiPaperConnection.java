@@ -66,6 +66,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     private final Object activationLock = new Object();
     private final java.util.ArrayDeque<MasterBoundMessage> sendWhenActive = new java.util.ArrayDeque<>(); // Guarded by activationLock
     private long lastPingReceived;
+    private int secondsWithoutMaster = 0;
     private final Set<MasterBoundMessage> unhandledRequests = ConcurrentHashMap.newKeySet();
     private final Map<String, ExternalServer> serversMap = new ConcurrentHashMap<>();
     public String secret;
@@ -77,7 +78,26 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
         myName = MultiPaperConfiguration.get().masterConnection.myName;
         bootstrap = new MessageBootstrap<>(new ServerBoundProtocol(), new MasterBoundProtocol(), channel -> channel.pipeline().addLast(this));
         MessageBootstrap.getEventLoopGroup().scheduleAtFixedRate(this::ping, 0, PING_TIMEOUT / 4, TimeUnit.MILLISECONDS);
+        MessageBootstrap.getEventLoopGroup().scheduleAtFixedRate(this::pauseWatchdog, 1, 1, TimeUnit.SECONDS);
         connect();
+    }
+
+    /**
+     * The server pauses until the master is back. It must not be killed for that, and the players must not time out.
+     */
+    private void pauseWatchdog() {
+        if (MultiPaper.minecraftServer != null && !isActiveFor(10_000) && activeSince != 0) {
+            org.spigotmc.WatchdogThread.tickIfStarted();
+
+            if (!channelActive && ++secondsWithoutMaster % 5 == 0) {
+                for (net.minecraft.server.level.ServerPlayer player : MultiPaper.minecraftServer.getPlayerList().players) {
+                    if (MultiPaper.isRealPlayer(player)) {
+                        // Clients give up if they don't receive anything for 30 seconds. They answer this one, but nobody needs the answer
+                        player.connection.connection.channel.writeAndFlush(new net.minecraft.network.protocol.common.ClientboundPingPacket(0)); // The normal queue is only sent by the main thread
+                    }
+                }
+            }
+        }
     }
 
     public void connect() {
@@ -113,7 +133,7 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
     }
 
     private void onConnected() {
-        channel.write(new HelloMessage(myName, thisServersUuid));
+        channel.write(new HelloMessage(myName, thisServersUuid, HelloMessage.createProof(MultiPaperConfiguration.get().masterConnection.password, myName, thisServersUuid)));
 
         if (port >= 0) {
             channel.write(new SetPortMessage(port));
@@ -283,6 +303,10 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
     @Override
     public void handle(SetSecretMessage message) {
+        if (message.secret.isEmpty()) {
+            LOGGER.error("The master has refused the password. Set the same password in master-connection.password in multipaper.yml and on the master.");
+            return;
+        }
         secret = message.secret;
     }
 
@@ -293,8 +317,11 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
         }
 
         LOGGER.info("Connecting to external server " + message.host + ":" + message.port + "...");
+        connectToExternalServer(message.host, message.port);
+    }
 
-        ExternalServerConnection externalServerConnection = new ExternalServerConnection(message.host, message.port);
+    public void connectToExternalServer(String host, int port) {
+        ExternalServerConnection externalServerConnection = new ExternalServerConnection(host, port);
 
         Bootstrap bootstrap = new Bootstrap();
         bootstrap.option(ChannelOption.SO_KEEPALIVE, true);
@@ -307,11 +334,11 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             bootstrap.channel(NioSocketChannel.class);
         }
 
-        bootstrap.connect(message.host, message.port).addListener(future -> {
+        bootstrap.connect(host, port).addListener(future -> {
             if (future.isSuccess()) {
-                externalServerConnection.sendMinecraftHandshake(message.host, secret, message.port);
+                externalServerConnection.sendMinecraftHandshake(host, secret, port);
             } else if (future.cause() != null) {
-                future.cause().printStackTrace();
+                LOGGER.warn("Could not connect to external server " + host + ":" + port + ": " + future.cause());
             }
         });
     }

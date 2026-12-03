@@ -52,6 +52,7 @@ const violations = [];
 function strictClient(bot, username) {
     const c = bot._client; let chatIndex = 0; const known = new Set(), objectives = new Set(), teams = new Set();
     const bad = (m) => { if (violations.length < 200) violations.push(`${username}: ${m}`); log('CLIENT ERROR', username, m); };
+    let lastData = Date.now(); c.on('raw', () => { const t = Date.now() - lastData; lastData = Date.now(); if (t > 30000) bad(`nothing received for ${t} ms (the client times out after 30 seconds)`); });
     c.on('login', () => { chatIndex = 0; objectives.clear(); teams.clear(); }); c.on('start_configuration', () => { chatIndex = 0; known.clear(); objectives.clear(); teams.clear(); });
     c.on('player_chat', (p) => { if (p.globalIndex !== chatIndex) bad(`missed or reordered chat message, expected ${chatIndex} got ${p.globalIndex}`); chatIndex = p.globalIndex + 1; });
     c.on('player_info', (p) => { for (const d of p.data || []) if (d.player || (p.action && (p.action.add_player || p.action === 1))) known.add(d.uuid); });
@@ -63,7 +64,7 @@ function strictClient(bot, username) {
 
 function createBot(username, server, port) {
     return new Promise((resolve, reject) => {
-        const bot = mineflayer.createBot({ host: '127.0.0.1', port: Number(port || args.port || 25575), username, version: '1.21.11', auth: 'offline', fakeHost: `${server}.localhost`, checkTimeoutInterval: 60000, hideErrors: true });
+        const bot = mineflayer.createBot({ host: '127.0.0.1', port: Number(port || args.port || 25575), username, version: '1.21.11', auth: 'offline', fakeHost: `${server}.localhost`, checkTimeoutInterval: 300000, hideErrors: true });
         const timer = setTimeout(() => { bot.end(); reject(new Error(`${username} did not spawn on ${server} within 60s`)); }, 60000);
         bot.msgs = [];
         strictClient(bot, username);
@@ -88,11 +89,11 @@ async function until(fn, timeoutMs = 15000, interval = 150) {
 }
 
 const results = [];
-async function test(id, name, fn) {
+async function test(id, name, fn, ms = 240000) {
     const t0 = Date.now();
     let r;
     try {
-        r = { status: 'PASS', detail: String(await Promise.race([fn(), sleep(240000).then(() => { throw new Error("test timed out after 240s"); })]) || '') };
+        r = { status: 'PASS', detail: String(await Promise.race([fn(), sleep(ms).then(() => { throw new Error(`test timed out after ${ms / 1000}s`); })]) || '') };
     } catch (e) { r = { status: 'FAIL', detail: String((e && e.message) || e) }; }
     results.push({ id, name, label: args.label || 'mechanics', ms: Date.now() - t0, ...r });
     log(r.status, id, name, r.detail);
