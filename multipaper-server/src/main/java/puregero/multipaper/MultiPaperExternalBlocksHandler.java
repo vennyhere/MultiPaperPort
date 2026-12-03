@@ -131,7 +131,8 @@ public class MultiPaperExternalBlocksHandler {
             chunkKeys[i++] = new ChunkKey(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ);
         }
 
-        MultiPaper.getConnection().sendAndAwaitReply(new RequestChunkOwnershipMessage(world, chunkKeys), BooleanMessageReply.class).thenAccept(message -> future.complete(message.result));
+        MultiPaper.getConnection().sendAndAwaitReply(new RequestChunkOwnershipMessage(world, chunkKeys), BooleanMessageReply.class)
+                .thenAccept(message -> MultiPaper.runSync(() -> future.complete(message.result))); // After the new owners have been set, which happens on the main thread as well
 
         return future;
     }
