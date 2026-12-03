@@ -41,14 +41,35 @@ public class MultiPaperIO {
     public static Cancellable loadDataAsync(final ServerLevel world, final int chunkX, final int chunkZ,
                                             final MoonriseRegionFileIO.RegionFileType type, final BiConsumer<CompoundTag, Throwable> onComplete,
                                             final boolean intendingToBlock, final Priority priority) {
-        String path = switch (type) {
+        LoadTask loadTask = new LoadTask(world.getWorld().getName(), getPath(type), chunkX, chunkZ, onComplete, intendingToBlock, priority);
+        CompletableFuture.runAsync(() -> schedule(loadTask), EVENT_LOOP);
+        return loadTask;
+    }
+
+    private static String getPath(final MoonriseRegionFileIO.RegionFileType type) {
+        return switch (type) {
             case CHUNK_DATA -> "region";
             case ENTITY_DATA -> "entities";
             case POI_DATA -> "poi";
         };
-        LoadTask loadTask = new LoadTask(world.getWorld().getName(), path, chunkX, chunkZ, onComplete, intendingToBlock, priority);
-        CompletableFuture.runAsync(() -> schedule(loadTask), EVENT_LOOP);
-        return loadTask;
+    }
+
+    /**
+     * The chunk is needed sooner than when it was requested, eg the main thread is waiting for it now
+     */
+    public static void raisePriority(final ServerLevel world, final int chunkX, final int chunkZ, final MoonriseRegionFileIO.RegionFileType type, final Priority priority) {
+        if (!priority.isHigherPriority(Priority.NORMAL) || !MultiPaper.useMasterRegionStorage()) {
+            return;
+        }
+
+        ChunkRegionKey key = new ChunkRegionKey(world.getWorld().getName(), getPath(type), chunkX, chunkZ);
+        EVENT_LOOP.execute(() -> {
+            ScheduledChunkRead scheduledChunkRead = scheduledChunkReads.get(key);
+            if (scheduledChunkRead != null && priority.isHigherPriority(scheduledChunkRead.minimumPriority)) {
+                scheduledChunkRead.minimumPriority = priority;
+                scheduledChunkRead.recalculatePriority();
+            }
+        });
     }
 
     private static void processQueue() {
@@ -80,6 +101,7 @@ public class MultiPaperIO {
         final ChunkRegionKey chunkRegionKey;
         final Set<LoadTask> dependants = new HashSet<>();
         Priority priority = null;
+        Priority minimumPriority = Priority.IDLE;
         boolean intendingToBlock = false;
 
         ScheduledChunkRead(ChunkRegionKey chunkRegionKey) {
@@ -94,7 +116,7 @@ public class MultiPaperIO {
 
             Priority oldPriority = priority;
 
-            priority = Priority.IDLE;
+            priority = dependants.isEmpty() ? Priority.IDLE : minimumPriority;
             intendingToBlock = false;
             for (LoadTask loadTask : dependants) {
                 if (loadTask.priority.ordinal() < priority.ordinal()) {

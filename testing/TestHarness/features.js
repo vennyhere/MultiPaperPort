@@ -96,7 +96,9 @@ module.exports = async (c) => {
         const a = c.a(), x = BX + 1, z = BZ + 8; await both((s) => cmd(s, 'kill @e[type=item]')); await cmd(S2, `setblock ${x} ${Y + 1} ${z} minecraft:coal_ore`, /Changed/); await cmd(S1, `give ${A()} minecraft:diamond_pickaxe`, /Gave/); await tp(S1, A(), BX - 1.5, Y + 1, z + 0.5); await sleep(1500);
         await a.equip(a.registry.itemsByName.diamond_pickaxe.id, 'hand'); await a.dig(await at(a, x, Y + 1, z), true); await synced('broken block', async (s) => (await block(s, x, Y + 1, z)).type === 'AIR'); await tp(S1, A(), x + 0.5, Y + 1, z + 0.5);
         assert(await until(() => invCount(a, 'coal') === 1, 10000), `${invCount(a, 'coal')} coal`); await sleep(1000); assert((await both((s) => probe(s, 'items COAL'))).every((q) => q.count === '0'), 'a second drop is left'); await tp(S1, A(), BX - 1.5, Y + 1, z + 0.5); await sleep(700);
-        await cmd(S1, `give ${A()} minecraft:cobblestone 3`, /Gave/); await a.equip(a.registry.itemsByName.cobblestone.id, 'hand'); await a.placeBlock(await at(a, x, Y, z), new Vec3(0, 1, 0)); await synced('placed block', async (s) => (await block(s, x, Y + 1, z)).type === 'COBBLESTONE');
+        await cmd(S1, `give ${A()} minecraft:cobblestone 3`, /Gave/); await sleep(500); const ref = await at(a, x, Y, z); await a.lookAt(ref.position.offset(0.5, 1, 0.5), true); await sleep(300);
+        // Switch from the pickaxe to the cobblestone and place it at once, like a player who scrolls and clicks
+        a.setQuickBarSlot(a.inventory.items().find((i) => i.name === 'cobblestone').slot - 36); await a._placeBlockWithOptions(ref, new Vec3(0, 1, 0), { swingArm: 'right', forceLook: 'ignore' }); await synced('placed block', async (s) => (await block(s, x, Y + 1, z)).type === 'COBBLESTONE');
         assert(await until(() => invCount(a, 'cobblestone') === 2, 5000), 'placed item not consumed once'); await cmd(S2, `setblock ${x} ${Y + 1} ${z} minecraft:air`); return 'coal ore mined once, cobblestone placed once';
     });
 

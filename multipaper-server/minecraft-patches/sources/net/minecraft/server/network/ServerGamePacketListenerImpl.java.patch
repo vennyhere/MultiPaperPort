@@ -96,14 +96,14 @@
                      this.ackBlockChangesUpTo(packet.getSequence());
                      // Paper start - Send block entities after destroy prediction
                      this.player.gameMode.captureSentBlockEntities = false;
-@@ -2145,6 +_,7 @@
- 
-     @Override
-     public void handleUseItemOn(ServerboundUseItemOnPacket packet) {
-+        if (puregero.multipaper.MultiPaperInventoryHandler.handleInteractEvent(this.player, packet)) return; // MultiPaper - send to external server if necessary
-         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+@@ -2149,6 +_,7 @@
          if (this.player.isImmobile()) return; // CraftBukkit
          if (!this.checkLimit(packet.timestamp)) return; // Spigot - check limit
+         if (this.hasClientLoaded()) {
++            if (puregero.multipaper.MultiPaperInventoryHandler.handleInteractEvent(this.player, packet)) return; // MultiPaper - send to external server if necessary, on the main thread so that it can't overtake a change of the held item
+             this.ackBlockChangesUpTo(packet.getSequence());
+             ServerLevel serverLevel = this.player.level();
+             InteractionHand hand = packet.getHand();
 @@ -2204,6 +_,10 @@
  
                          this.send(new ClientboundBlockUpdatePacket(serverLevel, blockPos));

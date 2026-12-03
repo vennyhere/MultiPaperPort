@@ -82,6 +82,7 @@ public class MultiPaperInventoryHandler {
         NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) player.level(), packet.getHitResult().getBlockPos());
         ItemStack item = player.getItemInHand(packet.getHand());
         if (MultiPaper.isChunkExternal(newChunkHolder) && !(item.getItem() instanceof BucketItem)) {
+            tick(); // The other server needs the items that have changed earlier in this tick
             newChunkHolder.externalOwner.getConnection().send(new PlayerActionPacket(player, packet));
             return true;
         }
@@ -96,6 +97,7 @@ public class MultiPaperInventoryHandler {
         NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder((ServerLevel) player.level(), player.blockPosition());
         ItemStack item = player.getItemInHand(packet.getHand());
         if (MultiPaper.isChunkExternal(newChunkHolder) && item.getItem() instanceof EnderEyeItem) {
+            tick();
             newChunkHolder.externalOwner.getConnection().send(new PlayerActionPacket(player, packet));
             return true;
         } else if (MultiPaper.isRealPlayer(player) && item.getItem() instanceof FishingRodItem) {

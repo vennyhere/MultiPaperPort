@@ -159,6 +159,13 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - Removing a lead on one server left invalid leash data on the others, which made saving the animal fail there. Boats, which can be leashed
   since 1.21.6, threw an exception instead of being synced (F12).
 - An item that crossed a chunk border and was merged into another one in the same tick was sent as an empty entity.
+- Placing a block in another server's chunk was forwarded by the network thread, before the main thread had handled the change of the held
+  item that came right before it. Scrolling and clicking at once used the old item there. It is now forwarded by the main thread, after the
+  changes of the inventory (F10).
+- With latency, a player could land before the other server had answered a mace attack, and took the fall damage that the smash cancels.
+  The player's own server now cancels it when it forwards the attack (M08).
+- The event based IO ignored it when the priority of a chunk was raised later. After a teleport the main thread waited for the chunk the
+  player stands in until hundreds of others had been read, with 100 ms to the Master for more than 10 seconds (`MultiPaperIO.raisePriority`).
 
 ## Test tools
 See `D:\Serversd\Servers\README.md`. `tools/audit.py` (symbol coverage of upstream hunks), `tools/parity.py` (generates

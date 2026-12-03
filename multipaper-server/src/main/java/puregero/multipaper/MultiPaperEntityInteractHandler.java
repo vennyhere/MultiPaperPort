@@ -4,8 +4,10 @@ import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -33,7 +35,14 @@ public class MultiPaperEntityInteractHandler {
         if (entity.isFake()) return false;
         ExternalServerConnection owner = getOwner(entity);
         if (owner != null) {
+            MultiPaperInventoryHandler.tick(); // The other server needs the items that have changed earlier in this tick
             owner.send(new PlayerActionOnEntityPacket(player, entity, packet));
+            if (packet.isAttack() && MultiPaper.isRealPlayer(player) && entity instanceof LivingEntity && entity.isAttackable() && !entity.isInvulnerable()
+                    && player.getMainHandItem().getItem() instanceof MaceItem && MaceItem.canSmashAttack(player) && packet.isWithinRange(player, entity.getBoundingBox(), 3.0)) {
+                // The player may have landed before the other server's PlayerImpulsePacket arrives
+                player.currentImpulseImpactPos = player.position();
+                player.setIgnoreFallDamageFromCurrentImpulse(true);
+            }
             return true;
         }
 

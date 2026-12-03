@@ -192,7 +192,7 @@ async function setup() {
         await tp(S2, b.username, BX + 1.5, Y + 1, BZ + 8.5); await heal(); await sleep(1000);
         const h0 = b.health;
         await tp(S1, a.username, BX + 0.5, Y + 8, BZ + 8.5);
-        await until(() => a.entity.position.y < Y + 3.4 && a.entity.position.y > Y + 1.2, 5000, 5);
+        await until(() => a.entity.position.y < Y + 2.5 && a.entity.position.y > Y + 1.2, 5000, 5); // Just before the landing
         a.attack(ent(a, b));
         assert(await until(() => b.health < h0, 5000, 20), 'no damage');
         const dmg = h0 - b.health; await sleep(800);
