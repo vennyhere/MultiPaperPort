@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import puregero.multipaper.ExternalServerConnection;
+import puregero.multipaper.MultiPaper;
 import puregero.multipaper.util.PacketSerializer;
 
 import java.util.UUID;
@@ -63,9 +64,11 @@ public class PlayerChatMessagePacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
-        ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(this.uuid);
-        if (player != null) {
-            player.connection.sendPlayerChatMessage(this.message, this.chatType);
-        }
+        MultiPaper.runSync(() -> { // After the chat session of the sender, see SetPlayerChatStatePacket
+            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(this.uuid);
+            if (player != null) {
+                player.connection.sendPlayerChatMessage(this.message, this.chatType);
+            }
+        });
     }
 }

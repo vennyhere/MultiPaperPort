@@ -158,25 +158,14 @@
          } else {
              LOGGER.warn("{} tried to set an invalid carried item", this.player.getPlainTextName());
              this.disconnect(Component.literal("Invalid hotbar selection (Hacking?)"), org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // CraftBukkit // Paper - kick event cause
-@@ -2699,6 +_,7 @@
- 
-     @Override
-     public void handleChatAck(ServerboundChatAckPacket packet) {
-+        if (puregero.multipaper.MultiPaper.isRealPlayer(this.player)) puregero.multipaper.MultiPaper.broadcastPacketToExternalServers(this.player, new puregero.multipaper.externalserverprotocol.PlayerActionPacket(this.player, packet)); // MultiPaper
-         synchronized (this.lastSeenMessages) {
-             try {
-                 this.lastSeenMessages.applyOffset(packet.offset());
-@@ -2811,6 +_,28 @@
+@@ -2811,7 +_,29 @@
          }
      }
  
-+    // MultiPaper start - split out so external servers can mirror pending messages
-+    public void addPendingMessage(PlayerChatMessage chatMessage, boolean dontBroadcast) {
++    private void addPendingMessage(PlayerChatMessage chatMessage) {
 +        MessageSignature messageSignature = chatMessage.signature();
 +        if (messageSignature != null) {
-+            synchronized (this.messageSignatureCache) {
 +            this.messageSignatureCache.push(chatMessage.signedBody(), chatMessage.signature());
-+            }
 +            int i;
 +            synchronized (this.lastSeenMessages) {
 +                this.lastSeenMessages.addPending(messageSignature);
@@ -186,15 +175,19 @@
 +            if (i > 4096) {
 +                this.disconnectAsync(Component.translatable("multiplayer.disconnect.too_many_pending_chats"), org.bukkit.event.player.PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS); // Paper - kick event cause & add proper async disconnect
 +            }
-+
-+            if (!dontBroadcast) puregero.multipaper.externalserverprotocol.AddPendingMessagePacket.broadcastAddMessage(chatMessage, this.player.getUUID());
 +        }
 +    }
-+    // MultiPaper end
 +
      public void sendPlayerChatMessage(PlayerChatMessage chatMessage, ChatType.Bound boundChatType) {
++        // MultiPaper start - chat messages are numbered and refer to earlier ones, so only the player's own server can send them
++        if (this.player instanceof puregero.multipaper.ExternalPlayer externalPlayer) {
++            externalPlayer.externalServerConnection.send(new puregero.multipaper.externalserverprotocol.PlayerChatMessagePacket(externalPlayer, chatMessage, boundChatType));
++            return;
++        }
++        // MultiPaper end
          // CraftBukkit start - SPIGOT-7262: if hidden we have to send as disguised message. Query whether we should send at all (but changing this may not be expected).
          if (!this.getCraftPlayer().canSeePlayer(chatMessage.link().sender())) {
+             this.sendDisguisedChatMessage(chatMessage.decoratedContent(), boundChatType);
 @@ -2832,19 +_,7 @@
                  boundChatType
              )
@@ -212,7 +205,7 @@
 -                this.disconnectAsync(Component.translatable("multiplayer.disconnect.too_many_pending_chats"), org.bukkit.event.player.PlayerKickEvent.Cause.TOO_MANY_PENDING_CHATS); // Paper - kick event cause & add proper async disconnect
 -            }
 -        }
-+        this.addPendingMessage(chatMessage, false); // MultiPaper - moved to addPendingMessage
++        this.addPendingMessage(chatMessage); // MultiPaper - moved to addPendingMessage
          }
          // Paper end - Ensure that client receives chat packets in the same order that we add into the message signature cache
      }

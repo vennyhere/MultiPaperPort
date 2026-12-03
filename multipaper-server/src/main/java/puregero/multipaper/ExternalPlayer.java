@@ -75,7 +75,7 @@ public class ExternalPlayer extends ServerPlayer {
         for (int i = 0; i < server.getPlayerList().players.size(); ++i) {
             ServerPlayer entityplayer1 = server.getPlayerList().players.get(i);
 
-            if (!entityplayer1.getBukkitEntity().canSee(getBukkitEntity())) {
+            if (entityplayer1 instanceof ExternalPlayer || !entityplayer1.getBukkitEntity().canSee(getBukkitEntity())) {
                 continue;
             }
 

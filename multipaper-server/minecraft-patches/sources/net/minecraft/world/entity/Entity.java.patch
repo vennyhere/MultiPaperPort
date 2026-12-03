@@ -20,6 +20,26 @@
      public final RandomSource random; // Paper - Share random for entities to make them more random // Add toggle for RNG manipulation
      public int tickCount;
      private int remainingFireTicks;
+@@ -295,14 +_,14 @@
+     public int invulnerableTime;
+     protected boolean firstTick = true;
+     protected final SynchedEntityData entityData;
+-    protected static final EntityDataAccessor<Byte> DATA_SHARED_FLAGS_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BYTE);
++    public static final EntityDataAccessor<Byte> DATA_SHARED_FLAGS_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BYTE); // MultiPaper - make public
+     protected static final int FLAG_ONFIRE = 0;
+-    private static final int FLAG_SHIFT_KEY_DOWN = 1;
+-    private static final int FLAG_SPRINTING = 3;
+-    private static final int FLAG_SWIMMING = 4;
++    public static final int FLAG_SHIFT_KEY_DOWN = 1; // MultiPaper - make public
++    public static final int FLAG_SPRINTING = 3; // MultiPaper - make public
++    public static final int FLAG_SWIMMING = 4; // MultiPaper - make public
+     public static final int FLAG_INVISIBLE = 5;
+     protected static final int FLAG_GLOWING = 6;
+-    protected static final int FLAG_FALL_FLYING = 7;
++    public static final int FLAG_FALL_FLYING = 7; // MultiPaper - make public
+     private static final EntityDataAccessor<Integer> DATA_AIR_SUPPLY_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.INT);
+     private static final EntityDataAccessor<Optional<Component>> DATA_CUSTOM_NAME = SynchedEntityData.defineId(
+         Entity.class, EntityDataSerializers.OPTIONAL_COMPONENT
 @@ -310,7 +_,7 @@
      private static final EntityDataAccessor<Boolean> DATA_CUSTOM_NAME_VISIBLE = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);
      private static final EntityDataAccessor<Boolean> DATA_SILENT = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BOOLEAN);

@@ -33,6 +33,15 @@
          // CraftBukkit start - sendAll above replaced with this loop
          ClientboundPlayerInfoUpdatePacket packet = ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player)); // Paper - Add Listing API for Player
  
+@@ -259,7 +_,7 @@
+         for (int i = 0; i < this.players.size(); ++i) {
+             ServerPlayer entityplayer1 = (ServerPlayer) this.players.get(i);
+ 
+-            if (entityplayer1.getBukkitEntity().canSee(bukkitPlayer)) {
++            if (entityplayer1.getBukkitEntity().canSee(bukkitPlayer) && !puregero.multipaper.MultiPaper.isExternalPlayer(entityplayer1)) { // MultiPaper - every server tells its own players, otherwise these packets can arrive in the wrong order
+                 // Paper start - Add Listing API for Player
+                 if (entityplayer1.getBukkitEntity().isListed(bukkitPlayer)) {
+                     // Paper end - Add Listing API for Player
 @@ -413,6 +_,7 @@
  
      protected void save(ServerPlayer player) {
@@ -62,6 +71,14 @@
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
+@@ -517,6 +_,7 @@
+         ClientboundPlayerInfoRemovePacket packet = new ClientboundPlayerInfoRemovePacket(List.of(player.getUUID()));
+         for (int i = 0; i < this.players.size(); i++) {
+             ServerPlayer otherPlayer = this.players.get(i);
++            if (puregero.multipaper.MultiPaper.isExternalPlayer(otherPlayer)) continue; // MultiPaper - every server tells its own players, otherwise these packets can arrive in the wrong order
+ 
+             if (otherPlayer.getBukkitEntity().canSee(player.getBukkitEntity())) {
+                 otherPlayer.connection.send(packet);
 @@ -527,6 +_,9 @@
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());

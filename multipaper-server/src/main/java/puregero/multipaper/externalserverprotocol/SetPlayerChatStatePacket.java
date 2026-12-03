@@ -44,6 +44,11 @@ public class SetPlayerChatStatePacket extends ExternalServerPacket {
                         this.chatSession.sessionId(),
                         new ProfilePublicKey(this.chatSession.profilePublicKey())
                 ));
+                // Players of this server need the key to verify the player's messages
+                net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket update = new net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket(java.util.EnumSet.of(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.Action.INITIALIZE_CHAT), java.util.List.of(player));
+                for (ServerPlayer other : MinecraftServer.getServer().getPlayerList().players) {
+                    if (MultiPaper.isRealPlayer(other)) other.connection.send(update);
+                }
             } else {
                 LOGGER.warn("Could not find player for SetPlayerChatStatePacket " + this.uuid + ": " + player);
             }

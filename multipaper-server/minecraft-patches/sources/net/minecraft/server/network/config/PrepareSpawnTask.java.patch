@@ -1,11 +1,20 @@
 --- a/net/minecraft/server/network/config/PrepareSpawnTask.java
 +++ b/net/minecraft/server/network/config/PrepareSpawnTask.java
-@@ -51,6 +_,18 @@
+@@ -51,6 +_,27 @@
  
      @Override
      public void start(Consumer<Packet<?>> task) {
 +        // MultiPaper start - register the player with the master before loading their data, so only one server has them
-+        if (!puregero.multipaper.MultiPaper.sendPlayerConnect(this.nameAndId.id()).join()) {
++        // Their previous server may still be saving them, so this can take a moment. loadPlayer() continues once we have them
++        this.multiPaperRegistration = puregero.multipaper.MultiPaper.waitForPlayerConnect(this.nameAndId.id());
++    }
++
++    private java.util.concurrent.@Nullable CompletableFuture<Boolean> multiPaperRegistration;
++
++    private void loadPlayer() {
++        final boolean registered = this.multiPaperRegistration.join();
++        this.multiPaperRegistration = null;
++        if (!registered) {
 +            this.listener.disconnect(net.minecraft.network.chat.Component.literal("You are already logged into another server."));
 +            return;
 +        }
@@ -19,11 +28,42 @@
          try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(LOGGER)) {
              Optional<ValueInput> optional = this.server
                  .getPlayerList()
-@@ -307,6 +_,7 @@
+@@ -117,6 +_,14 @@
+ 
+     @Override
+     public boolean tick() {
++        // MultiPaper start - wait until the master has given us this player
++        if (this.multiPaperRegistration != null) {
++            if (!this.multiPaperRegistration.isDone()) {
++                return false;
++            }
++            this.loadPlayer();
++        }
++        // MultiPaper end
+         return switch (this.state) {
+             case null -> false;
+             case PrepareSpawnTask.Preparing preparing -> {
+@@ -148,6 +_,14 @@
+     }
+ 
+     public void close() {
++        // MultiPaper start - the player left before we got them
++        if (this.multiPaperRegistration != null) {
++            this.multiPaperRegistration.thenAccept(registered -> {
++                if (registered) puregero.multipaper.MultiPaper.sendPlayerDisconnect(this.nameAndId.id());
++            });
++            this.multiPaperRegistration = null;
++        }
++        // MultiPaper end
+         if (this.state instanceof PrepareSpawnTask.Preparing preparing) {
+             preparing.cancel();
+         }
+@@ -307,6 +_,8 @@
                  }
                  // Paper end - Entity#getEntitySpawnReason
                  serverPlayer.snapTo(this.spawnPosition, this.spawnAngle.x, this.spawnAngle.y);
 +                serverPlayer.hasRegisteredOnMaster = connection.multiPaperRegisteredUuid != null; // MultiPaper
++                connection.multiPaperRegisteredUuid = null; // MultiPaper - from now on the master is told after the player has been saved, see MultiPaper.onPlayerDisconnect
                  PrepareSpawnTask.this.server.getPlayerList().placeNewPlayer(connection, serverPlayer, cookie);
                  optional.ifPresent(valueInput -> {
                      serverPlayer.loadAndSpawnEnderPearls(valueInput);

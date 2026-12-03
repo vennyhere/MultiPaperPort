@@ -80,3 +80,16 @@
          this.entity.startSeenByPlayer(player);
      }
  
+@@ -387,6 +_,12 @@
+     public float getLastSentYHeadRot() {
+         return Mth.unpackDegrees(this.lastSentYHeadRot);
+     }
++
++    // MultiPaper start - the data was changed by another server
++    public void multiPaperUpdateTrackedData() {
++        this.trackedDataValues = this.entity.getEntityData().getNonDefaultValues();
++    }
++    // MultiPaper end
+ 
+     private void sendDirtyEntityData() {
+         SynchedEntityData entityData = this.entity.getEntityData();
