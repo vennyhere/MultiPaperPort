@@ -3,11 +3,12 @@
 Overall completion: 100% of the 44 acceptance areas pass
 Build status: PASS
 Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 112 of the 149 (75%) verified by tests, 37 compared with upstream by hand only
-Tests passed: 251/252 on the final jars, in two parts. The one failure (C09) was a mistake in the test, the corrected test passed on the same jars, see TEST_RESULTS.md
+Tests passed: 239/239 in one complete run on the final jars
 
-The three complete runs before it each found rare bugs, which are fixed: 245/248 (chunks changed their owner while servers were cut off), 230/233
+The runs before it each found rare bugs, which are fixed: 245/248 (chunks changed their owner while servers were cut off), 230/233
 (placing a block right after an item change, fall damage of smash attacks, slow chunks after a teleport), 231/233 (dropped items at the border
-could be merged by two servers at once and were lost).
+could be merged by two servers at once and were lost), 251/252 (a mistake in the test C09). Runs that were stopped at a bug found the rest: a trident
+that flew on after a hit, too little damage to the ender dragon from the other server (F18), block changes lost when made twice quickly (C07, now F45).
 
 Completed:
 - Server, API and Master ported to 1.21.11
@@ -21,7 +22,7 @@ Remaining: nothing known
 Blockers: none
 
 Not tested: Minecraft clients of real players in different regions (the latency was simulated), more than 4 players at once,
-more than 2 servers, soak runs longer than 30 minutes (15 minutes on the final jars), Linux, BungeeCord, Bedrock players through Floodgate, third party plugins.
+more than 2 servers, soak runs longer than 30 minutes (20 minutes on the final jars), Linux, BungeeCord, Bedrock players through Floodgate, third party plugins.
 
 ## Working on the source
 - Rebuild and redeploy: stop the test servers, then `bash tools/rebuild-jar.sh`. Run single suites with `tools/wan-test.ps1`.

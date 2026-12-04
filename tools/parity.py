@@ -52,7 +52,7 @@ NOTES = {
 }
 AREAS = [
     ('Server startup', 'I-Master I-Server1 I-Server2'), ('Master connections', 'I-master-registered'), ('Velocity connections and authentication', 'I-velocity-online I-velocity-modern I-Server1-forwarding I-Server2-forwarding P01'), # plus the real login below,
-    ('Player connections and server transfers', 'P01 P02 S17 F19'), ('Shared world consistency', 'S04 S05 R03 K01'), ('Chunk synchronization', 'S04 S05 M02'), ('Chunk ownership transfers', 'M01'), ('Concurrent chunk access', 'M02 K01'),
+    ('Player connections and server transfers', 'P01 P02 S17 F19'), ('Shared world consistency', 'S04 S05 R03 K01'), ('Chunk synchronization', 'S04 S05 M02 F45'), ('Chunk ownership transfers', 'M01'), ('Concurrent chunk access', 'M02 K01'),
     ('Cross-server block changes', 'S04 S05 F10'), ('Block entity synchronization', 'M03 F09 F11'), ('Entity visibility', 'S03 S14 F25 F30 F32'), ('Entity ownership transfers', 'M15'), ('Player handoff', 'M23 S17 F19 F29'), ('Entity handoff', 'M15 F27'), ('PvP', 'M07'), ('Knockback', 'M07 M11'),
     ('Mace combat', 'M08'), ('Projectiles', 'M09 F33 F34 F35 F36 F37 F38'), ('Ender pearls', 'M10'), ('Wind charges', 'M11 F33'), ('Elytra', 'M12'), ('Inventory synchronization', 'S15 S17 M05 M21 M22'), ('Ender chest synchronization', 'M04'), ('Redstone', 'M13 M14'), ('Mob synchronization', 'M16 F13'),
     ('Vehicles', 'M17 F24 F27'), ('Dimension changes', 'M18 M19 F23'), ('Cross-server teleportation', 'M20'), ('Player disconnect and reconnect', 'R01 K01 F21'), ('Graceful restarts', 'R-restart R01 R02 R03'), ('Unexpected backend crash', 'C03 C04 C05'),
@@ -61,7 +61,7 @@ AREAS = [
 ]
 
 # Failed once in the final run, then passed when repeated on the same jars
-RERUN = {'C09': 'It failed in the first part because the test made too little traffic for the servers to give up. The corrected test passed on the same jars'}
+RERUN = {}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 runs = []
