@@ -15,7 +15,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class MPTest extends JavaPlugin implements Listener {
     private final Map<String, Integer> events = new HashMap<>();
 
-    @Override public void onEnable() { getServer().getPluginManager().registerEvents(this, this); }
+    private long lastTick = 0, worstTick = 0, ticks = 0, ticksSince = System.nanoTime();
+    @Override public void onEnable() {
+        getServer().getPluginManager().registerEvents(this, this);
+        Bukkit.getScheduler().runTaskTimer(this, () -> { long now = System.nanoTime(); if (lastTick != 0) worstTick = Math.max(worstTick, now - lastTick); lastTick = now; ticks++; }, 1, 1);
+    }
 
     private void count(String e) { events.merge(e, 1, Integer::sum); }
     @EventHandler public void on(EntityDamageByEntityEvent e) { count("dmg:" + e.getDamager().getType() + ">" + e.getEntity().getType()); }
@@ -24,6 +28,8 @@ public class MPTest extends JavaPlugin implements Listener {
     @EventHandler public void on(PlayerQuitEvent e) { count("quit"); }
     @EventHandler public void on(puregero.multipaper.event.player.PlayerJoinExternalServerEvent e) { count("extjoin"); }
     @EventHandler public void on(puregero.multipaper.event.player.PlayerLeaveExternalServerEvent e) { count("extleave"); }
+    private final List<String> packEvents = new ArrayList<>();
+    @EventHandler public void on(PlayerResourcePackStatusEvent e) { packEvents.add(e.getPlayer().getName() + ":" + e.getID().toString().charAt(7) + ":" + e.getStatus()); }
     @EventHandler public void on(ProjectileHitEvent e) { count("hit:" + e.getEntity().getType()); }
 
     // A server that lags right after a piston has moved
@@ -151,6 +157,37 @@ public class MPTest extends JavaPlugin implements Listener {
             case "statadd": player(a[2]).incrementStatistic(Statistic.CAKE_SLICES_EATEN, Integer.parseInt(a[3])); return "ok=1";
             case "advrevoke": { var p = player(a[2]).getAdvancementProgress(Bukkit.getAdvancement(NamespacedKey.minecraft("story/mine_stone"))); for (String c : List.copyOf(p.getAwardedCriteria())) p.revokeCriteria(c); return "ok=1"; }
             case "tick": { var t = Bukkit.getServerTickManager(); return "rate=" + t.getTickRate() + ";frozen=" + t.isFrozen() + ";stepping=" + t.isStepping() + ";sprinting=" + t.isSprinting() + ";time=" + Bukkit.getWorlds().get(0).getGameTime(); }
+            case "connect": { // through the proxy, like a server selector plugin
+                getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord"); var out = com.google.common.io.ByteStreams.newDataOutput();
+                out.writeUTF("Connect"); out.writeUTF(a[3]); player(a[2]).sendPluginMessage(this, "BungeeCord", out.toByteArray()); return "ok=1"; }
+            case "pack": { // pack <player> set|add|request|remove|clear [number] [url] [sha1] [required]
+                Player p = player(a[2]); UUID id = a.length > 4 ? new UUID(Long.parseLong(a[4]) << 32, 1) : null; byte[] hash = a.length > 6 ? HexFormat.of().parseHex(a[6]) : null; boolean force = a.length > 7 && Boolean.parseBoolean(a[7]);
+                switch (a[3]) {
+                    case "set" -> p.setResourcePack(id, a[5], hash, "Please", force);
+                    case "add" -> p.addResourcePack(id, a[5], hash, "Please", force);
+                    case "request" -> p.sendResourcePacks(net.kyori.adventure.resource.ResourcePackRequest.resourcePackRequest().packs(net.kyori.adventure.resource.ResourcePackInfo.resourcePackInfo(id, java.net.URI.create(a[5]), a[6])).required(force).replace(false)
+                        .callback((uuid, status, audience) -> packEvents.add("callback:" + uuid.toString().charAt(7) + ":" + status)).build());
+                    case "remove" -> p.removeResourcePack(id);
+                    case "clear" -> p.clearResourcePacks();
+                }
+                return "ok=1"; }
+            case "packs": { Player p = player(a[2]); String r = "status=" + p.getResourcePackStatus() + ";has=" + p.hasResourcePack() + ";events=" + String.join(",", packEvents); packEvents.clear(); return r; }
+            case "setperm": { Player p = player(a[2]); p.addAttachment(this, a[3], Boolean.parseBoolean(a[4])); return "ok=1"; } // the last attachment wins
+            case "ticks": { // ticks per second and the longest time between two ticks since the last call
+                long now = System.nanoTime(); String r = String.format(Locale.ROOT, "tps=%.1f;worst=%d", ticks * 1e9 / (now - ticksSince), worstTick / 1000000); ticks = 0; worstTick = 0; ticksSince = now; return r; }
+            case "light": return "light=" + Bukkit.getWorld(a[2]).getBlockAt(Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5])).getLightFromBlocks();
+            case "mount": return "ok=" + player(a[3]).addPassenger(tagged(a[2]));
+            case "lag": { int ms = Integer.parseInt(a[2]); Bukkit.getScheduler().runTask(this, () -> { try { Thread.sleep(ms); } catch (InterruptedException e) { } }); return "ok=1"; }
+            case "getblocks": { // blocks in unloaded chunks, like plugins ask for them
+                World w = Bukkit.getWorld(a[2]); int x = Integer.parseInt(a[3]), z = Integer.parseInt(a[4]), n = Integer.parseInt(a[5]); long start = System.nanoTime(), worst = 0; StringBuilder types = new StringBuilder();
+                for (int i = 0; i < n; i++) { long t = System.nanoTime(); types.append(w.getBlockAt(x + i * 48, 60, z).getType().ordinal()).append(','); worst = Math.max(worst, System.nanoTime() - t); }
+                return "ms=" + (System.nanoTime() - start) / 1000000 + ";worst=" + worst / 1000000 + ";types=" + types; }
+            case "near": { // entities of a type around a block: near <world> <x> <y> <z> <radius> [type]
+                World w = Bukkit.getWorld(a[2]); int n = 0, monsters = 0, own = 0; for (Entity e : w.getNearbyEntities(new Location(w, d(a[3]), d(a[4]), d(a[5])), d(a[6]), d(a[6]), d(a[6]))) { if (a.length < 8 || e.getType().name().equals(a[7])) n++; if (e instanceof Monster) { monsters++; } }
+                return "count=" + n + ";monsters=" + monsters; }
+            case "gateways": { // the 20 places where gateways appear after the dragon has died
+                World w = Bukkit.getWorld("world_the_end"); int n = 0; String first = ""; for (int i = 0; i < 20; i++) { int x = (int) Math.floor(96.0 * Math.cos(2.0 * (-Math.PI + Math.PI / 20 * i))), z = (int) Math.floor(96.0 * Math.sin(2.0 * (-Math.PI + Math.PI / 20 * i))); if (w.getBlockAt(x, 75, z).getType() == Material.END_GATEWAY) { n++; first = x + ",75," + z; } }
+                return "count=" + n + ";at=" + first; }
             case "perm": player(a[2]).addAttachment(this, "mptest.perm", true); return "ok=1";
             case "winfo": {
                 World w = Bukkit.getWorld(a[2]); int raids = w.getRaids().size();

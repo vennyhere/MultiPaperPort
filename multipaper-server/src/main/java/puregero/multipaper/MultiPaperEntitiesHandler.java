@@ -131,6 +131,11 @@ public class MultiPaperEntitiesHandler {
 
     public static void onChunkMove(Entity entity, BlockPos to, BlockPos from) {
         if (from.equals(BlockPos.ZERO)) return; // They just spawned
+        if (MultiPaper.isRealPlayer(entity) && !((ServerLevel) entity.level()).isPositionEntityTicking(to)) {
+            // Teleported to where the chunks still have to load. The tracker doesn't send anything until then, and the player
+            // would stay at the old place for the other servers (visible to their players, and hearing their voice chat)
+            MultiPaper.runSync(() -> MultiPaper.broadcastPacketToExternalServers(new EntityUpdatePacket(entity, puregero.multipaper.util.EntityPackets.teleport(entity))));
+        }
         if (!entity.shouldBeSaved() && !(!entity.isPassenger() && entity.isVehicle() && entity.hasExactlyOnePlayerPassenger()) && !(MultiPaperConfiguration.get().optimizations.reducePlayerPositionUpdatesInUnloadedChunks && MultiPaper.isRealPlayer(entity))) return; // Entity shouldn't be synced (eg players)
 
         LevelChunk chunkFrom = entity.level().getChunkIfLoaded(from);
@@ -249,6 +254,10 @@ public class MultiPaperEntitiesHandler {
         } else if (packet instanceof ClientboundSetEntityMotionPacket setEntityMotionPacket) {
             entity.setDeltaMovement(setEntityMotionPacket.getMovement());
             sendToOwnPlayersNow(entity);
+        } else if (packet instanceof ClientboundProjectilePowerPacket projectilePowerPacket) {
+            if (entity instanceof net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile projectile) {
+                projectile.accelerationPower = projectilePowerPacket.getAccelerationPower();
+            }
         } else if (packet instanceof ClientboundRotateHeadPacket rotateHeadPacket) {
             entity.setYHeadRot(rotateHeadPacket.getYHeadRot());
         } else if (packet instanceof ClientboundSetEntityDataPacket setEntityDataPacket) {
@@ -328,6 +337,19 @@ public class MultiPaperEntitiesHandler {
             entity.fallDistance = 0;
         } else {
             entity.fallDistance += oldY - newY;
+        }
+    }
+
+    /**
+     * Our player got into or out of a vehicle that another server ticks, because of a teleport, a command or a plugin. That server has
+     * to know it, it tells everybody else.
+     */
+    public static void onPassengersChanged(Entity passenger, Entity vehicle) {
+        if (!modifyingPassengers && MultiPaper.isRealPlayer(passenger) && !(vehicle instanceof ServerPlayer)) {
+            ExternalServerConnection owner = MultiPaperEntityInteractHandler.getOwner(vehicle);
+            if (owner != null) {
+                owner.send(new EntityUpdateWithDependenciesPacket(vehicle, vehicle.getPassengers(), new ClientboundSetPassengersPacket(vehicle)));
+            }
         }
     }
 
@@ -451,6 +473,14 @@ public class MultiPaperEntitiesHandler {
 
     public static void onEntityUpdate(Entity entity, Packet<?> packet, NewChunkHolder newChunkHolder) {
         if (!entity.shouldBeSaved() && !(entity instanceof ServerPlayer) && (entity.getPassengers().isEmpty() || entity.getIndirectPassengersStream().noneMatch(e -> e instanceof ServerPlayer))) return;
+
+        if (packet instanceof ClientboundBundlePacket bundlePacket) {
+            // The speed and the acceleration of fireballs. A bundle can't be encoded, it only exists as its parts
+            for (Packet<?> subPacket : bundlePacket.subPackets()) {
+                onEntityUpdate(entity, subPacket, newChunkHolder);
+            }
+            return;
+        }
 
         if (packet instanceof ClientboundSetEquipmentPacket && entity instanceof ServerPlayer) {
             // This is handled with inventories for players

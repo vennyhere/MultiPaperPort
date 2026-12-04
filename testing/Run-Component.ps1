@@ -66,7 +66,17 @@ try {
             # Move the file away before reading it, a command that is added in between would be lost otherwise
             $taken = "$cmdFile.taken"
             try { [System.IO.File]::Move($cmdFile, $taken, $true) } catch { Start-Sleep -Milliseconds 20; continue } # it's being written
-            $commands = @(Get-Content $taken)
+            # Whoever opened it before the move may still write to it, so wait until nobody has it open
+            $commands = $null
+            while ($commands -eq $null) {
+                try {
+                    $stream = [System.IO.File]::Open($taken, 'Open', 'Read', 'None')
+                    $reader = [System.IO.StreamReader]::new($stream)
+                    $commands = @($reader.ReadToEnd() -split "?
+")
+                    $reader.Dispose()
+                } catch { Start-Sleep -Milliseconds 5 }
+            }
             Remove-Item $taken -ErrorAction SilentlyContinue
             foreach ($command in $commands) {
                 if ($command.Trim().Length -gt 0 -and -not $proc.HasExited) {

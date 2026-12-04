@@ -63,8 +63,8 @@ function strictClient(bot, username) {
 }
 
 function createBot(username, server, port) {
-    return new Promise((resolve, reject) => {
-        const bot = mineflayer.createBot({ host: '127.0.0.1', port: Number(port || args.port || 25575), username, version: '1.21.11', auth: 'offline', fakeHost: `${server}.localhost`, checkTimeoutInterval: 300000, hideErrors: true });
+    let created; const promise = new Promise((resolve, reject) => {
+        const bot = created = mineflayer.createBot({ host: '127.0.0.1', port: Number(port || args.port || 25575), username, version: '1.21.11', auth: 'offline', fakeHost: `${server}.localhost`, checkTimeoutInterval: 300000, hideErrors: true });
         const timer = setTimeout(() => { bot.end(); reject(new Error(`${username} did not spawn on ${server} within 60s`)); }, 60000);
         bot.msgs = [];
         strictClient(bot, username);
@@ -75,6 +75,7 @@ function createBot(username, server, port) {
         bot.on('end', (r) => { bot.gone = bot.gone || `ended ${r}`; clearTimeout(timer); reject(new Error(`${username} ${bot.gone}`)); });
         bot.on('messagestr', (m) => bot.msgs.push(m));
     });
+    promise.bot = created; return promise; // for who needs the packets before the spawn
 }
 
 async function until(fn, timeoutMs = 15000, interval = 150) {

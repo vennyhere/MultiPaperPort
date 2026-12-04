@@ -215,6 +215,7 @@ public class MultiPaperChunkHandler {
                     try (net.minecraft.util.ProblemReporter.ScopedCollector reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(existingBlockEntity.problemPath(), com.mojang.logging.LogUtils.getLogger())) {
                         existingBlockEntity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), update.getTag()));
                     }
+                    existingBlockEntity.multiPaperChanged = false;
                     level.getChunkSource().blockChanged(update.getPos()); // also queues the chunk for broadcasting
                 } else if (!chunk.getBlockState(update.getPos()).hasBlockEntity() && depth < 1) {
                     puregero.multipaper.MultiPaperScheduler.runLater(1, () -> handleBlockUpdate(world, packet, depth + 1));

@@ -91,7 +91,9 @@ public class ExternalServerPacketSerializer {
         addPacket(WorldStatePacket.class, WorldStatePacket::new);
         addPacket(WorldBorderDamagePacket.class, WorldBorderDamagePacket::new);
         addPacket(ForcedChunksPacket.class, ForcedChunksPacket::new);
+        addPacket(ChunkHandoverPacket.class, ChunkHandoverPacket::new);
         addPacket(StopwatchPacket.class, StopwatchPacket::new);
+        addPacket(puregero.multipaper.voicechat.VoiceChatAudioPacket.class, puregero.multipaper.voicechat.VoiceChatAudioPacket::new);
     }
 
     private static void addPacket(Class<? extends ExternalServerPacket> clazz, Function<FriendlyByteBuf, ExternalServerPacket> deserializer) {

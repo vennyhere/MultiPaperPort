@@ -314,6 +314,7 @@ public class MultiPaper {
     }
 
     public static void onPlayerDisconnect(ServerPlayer player) {
+        puregero.multipaper.voicechat.VoiceChat.onPlayerDisconnect(player);
         if (!(player instanceof ExternalPlayer) && player.didMultiPaperJoin) {
             broadcastPacketToExternalServers(player, new PlayerRemovePacket(player));
         }

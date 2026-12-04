@@ -293,3 +293,11 @@
          return !this.waitingForRespawn && this.clientLoadedTimeoutTimer <= 0;
      }
  
+@@ -3875,6 +_,7 @@
+         // Paper start - store last pack status
+         org.bukkit.event.player.PlayerResourcePackStatusEvent.Status packStatus = org.bukkit.event.player.PlayerResourcePackStatusEvent.Status.values()[packet.action().ordinal()];
+         this.connection.resourcePackStatus = packStatus;
++        puregero.multipaper.MultiPaperResourcePackHandler.onResponse(this.player, packet.id(), packStatus); // MultiPaper
+         this.cserver.getPluginManager().callEvent(new org.bukkit.event.player.PlayerResourcePackStatusEvent(this.getCraftPlayer(), packet.id(), packStatus)); // CraftBukkit
+         // Paper end - store last pack status
+     }

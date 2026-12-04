@@ -124,12 +124,19 @@
                                  );
                              }
                          }
-@@ -335,10 +_,18 @@
+@@ -335,10 +_,25 @@
              if (updatePacket != null) {
                  this.broadcast(players, updatePacket);
              }
 +
-+            if (!this.broadcastingToPlayersOnly) puregero.multipaper.MultiPaperChunkHandler.onBlockUpdate(this.newChunkHolder, net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(blockEntity, (be, registries) -> be.saveWithFullMetadata(registries), false)); // MultiPaper - sync the full block with external servers
++            // MultiPaper start - sync the full block with external servers
++            // If only the state of a container of another server has changed (eg a dropper got powered), our copy of its items may be outdated
++            if (blockEntity instanceof net.minecraft.world.Container && !blockEntity.multiPaperChanged && puregero.multipaper.MultiPaper.isChunkExternal(this.newChunkHolder)) return;
++            if (!this.broadcastingToPlayersOnly) {
++                if (puregero.multipaper.MultiPaperChunkHandler.blockUpdateChunk == null) blockEntity.multiPaperChanged = false;
++                puregero.multipaper.MultiPaperChunkHandler.onBlockUpdate(this.newChunkHolder, net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(blockEntity, (be, registries) -> be.saveWithFullMetadata(registries), false));
++            }
++            // MultiPaper end
          }
      }
  

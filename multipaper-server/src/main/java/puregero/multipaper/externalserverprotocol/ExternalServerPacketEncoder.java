@@ -30,9 +30,9 @@ public class ExternalServerPacketEncoder extends MessageToByteEncoder<Object> {
     }
 
     /**
-     * Packets that manage the connection itself, these aren't counted nor sent again after a reconnect
+     * Packets that manage the connection itself and audio, these aren't counted nor sent again after a reconnect
      */
     public static boolean isControl(ExternalServerPacket packet) {
-        return packet instanceof HelloPacket || packet instanceof SetCompressionPacket || packet instanceof LinkAckPacket || packet instanceof LinkResumePacket;
+        return packet instanceof HelloPacket || packet instanceof SetCompressionPacket || packet instanceof LinkAckPacket || packet instanceof LinkResumePacket || packet instanceof puregero.multipaper.voicechat.VoiceChatAudioPacket;
     }
 }

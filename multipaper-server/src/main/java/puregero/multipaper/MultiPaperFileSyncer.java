@@ -43,6 +43,7 @@ public class MultiPaperFileSyncer extends Thread {
         start();
     }
 
+    private static final long MAX_FILE_SIZE = Integer.MAX_VALUE / 2; // It has to fit in one message
     private static MultiPaperFileSyncer instance;
     public static final HashSet<String> pathsBeingModified = new HashSet<>();
     private static final Executor DELAYED_EXECUTOR = CompletableFuture.delayedExecutor(50, TimeUnit.MILLISECONDS);
@@ -77,6 +78,11 @@ public class MultiPaperFileSyncer extends Thread {
     }
 
     public static CompletableFuture<Void> sendUpload(File file, boolean immediatelySyncToOtherServers) {
+        if (file.length() > MAX_FILE_SIZE) {
+            LOGGER.error(file.getPath() + " is too large to be synced (" + file.length() / 1024 / 1024 + "MB). Add it to files-to-not-sync in multipaper.yml");
+            return CompletableFuture.completedFuture(null);
+        }
+
         try {
             byte[] data = Files.readAllBytes(file.toPath());
 

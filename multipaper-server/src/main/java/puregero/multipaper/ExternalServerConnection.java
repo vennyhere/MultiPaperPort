@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 
 public class ExternalServerConnection extends ChannelInitializer<SocketChannel> implements Closeable {
 
+    public double voiceDelay = Double.POSITIVE_INFINITY; // Only for VoiceChatAudioPacket, on the network thread
     private static final Logger LOGGER = LogManager.getLogger(ExternalServerConnection.class.getSimpleName());
 
     private static final long LINK_TIMEOUT_MS = 20_000;
@@ -292,6 +293,17 @@ public class ExternalServerConnection extends ChannelInitializer<SocketChannel> 
     public void sendControl(ExternalServerPacket packet) {
         synchronized (sendLock) {
             write(packet, true);
+        }
+    }
+
+    /**
+     * For packets that are useless when they're late: dropped if the other server can't be reached right now
+     */
+    public boolean sendUnreliable(ExternalServerPacket packet) {
+        synchronized (sendLock) {
+            if (!linkUp) return false;
+            write(packet, true);
+            return true;
         }
     }
 

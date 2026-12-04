@@ -37,7 +37,7 @@
  
 +        // MultiPaper start - Are we ticking this entity? If so, sync the update to other servers
 +        private void multiPaperSyncUpdate(Packet<? super ClientGamePacketListener> packet) {
-+            final Entity controllingPassenger = puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(this.entity);
++            final Entity controllingPassenger = this.entity instanceof ServerPlayer ? this.entity : puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(this.entity); // A player that sits behind another one is still updated by their own server (sneaking to get out)
 +            final ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder newChunkHolder = puregero.multipaper.MultiPaper.getChunkHolder(this.entity);
 +            if (!puregero.multipaper.MultiPaper.isExternalPlayer(controllingPassenger)
 +                && (puregero.multipaper.MultiPaper.isRealPlayer(controllingPassenger) || puregero.multipaper.MultiPaper.isChunkLocal(newChunkHolder))) {

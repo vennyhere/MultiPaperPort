@@ -67,7 +67,7 @@
              }
  
              BlockState blockState4 = Blocks.AIR.defaultBlockState();
-@@ -442,9 +_,40 @@
+@@ -442,9 +_,41 @@
                  level.updateNeighborsAt(blockPos, Blocks.PISTON_HEAD, orientation);
              }
  
@@ -95,6 +95,7 @@
 +    private static void takeControlOfChunks(ServerLevel level, java.util.Set<net.minecraft.world.level.ChunkPos> takeControlOfChunks) {
 +        if (takeControlOfChunks.stream().anyMatch(pos -> puregero.multipaper.MultiPaper.isChunkExternal(puregero.multipaper.MultiPaper.getChunkHolder(level, pos.x, pos.z)))
 +                && takeControlOfChunks.stream().allMatch(pos -> { var holder = puregero.multipaper.MultiPaper.getChunkHolder(level, pos.x, pos.z); return holder != null && holder.hasExternalLockRequest; })) {
++            takeControlOfChunks.forEach(pos -> puregero.multipaper.externalserverprotocol.ChunkHandoverPacket.expect(puregero.multipaper.MultiPaper.getChunkHolder(level, pos.x, pos.z)));
 +            puregero.multipaper.MultiPaper.getConnection().sendAndAwaitReply(
 +                    new puregero.multipaper.mastermessagingprotocol.messages.masterbound.RequestChunkOwnershipMessage(
 +                            level.getWorld().getName(),

@@ -66,7 +66,7 @@ public class RequestChunkPacket extends ExternalServerPacket {
         NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(world, cx, cz);
 
         if (newChunkHolder == null) {
-            LOGGER.warn(connection.externalServer.getName() + " is requesting chunk " + world + "," + cx + "," + cz + " but we aren't trying to load it.");
+            LOGGER.debug(connection.externalServer.getName() + " is requesting chunk " + world + "," + cx + "," + cz + " but we aren't trying to load it."); // We've just unloaded it, they read it from the master instead
             connection.send(new SendChunkPacket(world, cx, cz, null));
             return;
         }

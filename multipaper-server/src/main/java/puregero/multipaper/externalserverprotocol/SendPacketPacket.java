@@ -5,6 +5,8 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.server.MinecraftServer;
@@ -14,7 +16,9 @@ import org.apache.logging.log4j.Logger;
 import puregero.multipaper.ExternalServerConnection;
 import puregero.multipaper.MultiPaper;
 import puregero.multipaper.MultiPaperInventoryHandler;
+import puregero.multipaper.util.PacketSerializer;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,8 +49,12 @@ public class SendPacketPacket extends ExternalServerPacket {
             this.uuids[i] = in.readUUID();
         }
 
-        byte[] bytes = in.readByteArray();
-        packet = puregero.multipaper.util.PacketSerializer.readClientbound(bytes);
+        // A bundle is nothing that can be written, it's split into its packets between two delimiters for the client
+        if (in.readBoolean()) {
+            packet = new ClientboundBundlePacket(in.<Packet<? super ClientGamePacketListener>>readList(buf -> PacketSerializer.readClientbound(buf)));
+        } else {
+            packet = PacketSerializer.readClientbound(in);
+        }
     }
 
     @Override
@@ -56,7 +64,14 @@ public class SendPacketPacket extends ExternalServerPacket {
             out.writeUUID(uuid);
         }
 
-        out.writeByteArray(puregero.multipaper.util.PacketSerializer.writeClientbound(packet));
+        out.writeBoolean(packet instanceof ClientboundBundlePacket);
+        if (packet instanceof ClientboundBundlePacket bundle) {
+            List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
+            bundle.subPackets().forEach(packets::add);
+            out.writeCollection(packets, (buf, subPacket) -> PacketSerializer.writeClientbound(buf, subPacket));
+        } else {
+            PacketSerializer.writeClientbound(out, packet);
+        }
     }
 
     @Override

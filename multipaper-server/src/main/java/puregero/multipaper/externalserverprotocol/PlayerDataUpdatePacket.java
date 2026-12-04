@@ -56,6 +56,8 @@ public class PlayerDataUpdatePacket extends ExternalServerPacket {
                         player.getBukkitEntity().persistentData.put(key, value);
                     } else {
                         player.getBukkitEntity().data.put(key, value);
+                        puregero.multipaper.voicechat.VoiceChat.onDataUpdate(player, key);
+                        puregero.multipaper.MultiPaperResourcePackHandler.onDataUpdate(player, key);
                     }
                 } else {
                     if (persistent) {

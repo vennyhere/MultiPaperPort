@@ -61,6 +61,11 @@ public class PlayerActionOnEntityPacket extends ExternalServerPacket {
             Entity entity = ((ServerLevel) player.level()).getEntityOrPart(entityUuid); // MultiPaper
 
             if (entity == null) {
+                Entity.RemovalReason removalReason = EntityRemovePacket.removedEntities.get(entityUuid);
+                if (removalReason != null && removalReason.shouldDestroy()) {
+                    return; // It has died while this hit was on its way, for example another click on an end crystal. The other server knows it
+                }
+
                 LOGGER.warn(player.getScoreboardName() + " tried to run an action on a non-existent entity with uuid " + entityUuid);
                 return;
             }

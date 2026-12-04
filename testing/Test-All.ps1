@@ -2,15 +2,16 @@
 #
 #   .\Test-All.ps1                   full run (about 1.5 hours, 30 minutes of it are the soak test)
 #   .\Test-All.ps1 -Quick            infrastructure and basic cross-server sync only
-#   .\Test-All.ps1 -Stages wan,soak  only these stages: sync, mechanics, features, persistence, latency, wan, interruption, soak, options
+#   .\Test-All.ps1 -Stages wan,soak  only these stages: sync, mechanics, features, issues, persistence, latency, wan, interruption, packs, voice, soak, options
 #   .\Test-All.ps1 -SoakMinutes 120  longer soak
 #   .\Test-All.ps1 -KeepTestData     don't restore the world/player data that existed before the run
 #   .\Test-All.ps1 -ExistingWorlds   test with the current worlds instead of newly generated ones
 #
 # Stages: sync (chat, blocks, gamerules, lists), mechanics (combat, redstone, vehicles, portals, duplication, ...), features
-# (the smaller features), persistence (full restart), latency (50/100/150/200 ms one way with jitter on every link), wan
+# (the smaller features), issues (reported bugs), persistence (full restart), latency (50/100/150/200 ms one way with jitter on every link), wan
 # (mechanics, crash recovery and link drops with NA/EU latency), soak (players acting at the border under NA/EU latency
-# while links are dropped), options (configuration options, the built-in proxy, the password and the Velocity plugin).
+# while links are dropped), packs (server resource packs), voice (Simple Voice Chat, with the plugins that are installed on
+# the servers; they are switched off in all other stages), options (configuration options, the built-in proxy, the password and the Velocity plugin).
 #
 # Destructive tests are isolated: the Master's data (worlds, player data, json lists) and the servers' local world
 # folders are backed up before the run and restored afterwards, and the tests only build in remote areas.
@@ -18,7 +19,7 @@
 # accounts; the online-mode Velocity on 25565 is left as configured.
 param([switch]$Quick, [switch]$KeepTestData, [switch]$ExistingWorlds, [int[]]$Latencies = @(50, 100, 150, 200), [int]$SoakMinutes = 30,
     [int]$WanLatency = 50, [int]$WanJitter = 10,
-    [string[]]$Stages = @('sync', 'mechanics', 'features', 'persistence', 'latency', 'wan', 'interruption', 'soak', 'options'))
+    [string[]]$Stages = @('sync', 'mechanics', 'features', 'issues', 'persistence', 'latency', 'wan', 'interruption', 'packs', 'voice', 'soak', 'options'))
 if ($Quick) { $Stages = @('sync') }
 
 . "$PSScriptRoot\Env.ps1"
@@ -52,6 +53,14 @@ function Invoke-Node([string]$Script, [string]$Label, [string[]]$Extra = @()) {
         foreach ($r in (Get-Content $out -Raw | ConvertFrom-Json)) { [void]$results.Add($r) }
     } else {
         Add-Result 'crash' "$Script $Extra produced no results" $false 'see node.log' $Label
+    }
+}
+
+function Set-VoiceChat([bool]$On) {
+    foreach ($d in 'Server1', 'Server2', 'VelocityTest') {
+        foreach ($f in Get-ChildItem (Join-Path $Root "$d\plugins") -File | Where-Object Name -like $(if ($On) { 'voicechat-*.jar.off' } else { 'voicechat-*.jar' })) {
+            Rename-Item $f.FullName $(if ($On) { $f.Name -replace '\.off$', '' } else { "$($f.Name).off" })
+        }
     }
 }
 
@@ -123,7 +132,7 @@ if (-not (Test-Path (Join-Path $harness 'node_modules\mineflayer'))) {
 }
 
 $wasRunning = @($ComponentOrder | Where-Object { Get-ComponentProcess $_ })
-$configFiles = @('Server1\multipaper.yml', 'Server2\multipaper.yml', 'Server1\config\paper-global.yml', 'Server2\config\paper-global.yml', 'Server1\spigot.yml', 'Server2\spigot.yml', 'VelocityTest\velocity.toml')
+$configFiles = @('Server1\server.properties', 'Server2\server.properties', 'Server1\multipaper.yml', 'Server2\multipaper.yml', 'Server1\config\paper-global.yml', 'Server2\config\paper-global.yml', 'Server1\spigot.yml', 'Server2\spigot.yml', 'VelocityTest\velocity.toml')
 $hashes = foreach ($j in 'Master\MultiPaper-Master-1.21.11.jar', 'Server1\MultiPaper-1.21.11.jar', 'Server2\MultiPaper-1.21.11.jar') { "$((Get-FileHash (Join-Path $Root $j)).Hash.ToLower())  $j" }
 Write-Host '== Stopping the environment to back up its data' -ForegroundColor Cyan
 & (Join-Path $Root 'Stop-All.ps1') | Out-Host
@@ -142,6 +151,7 @@ function Remove-Worlds([string[]]$Names = @('world', 'world_nether', 'world_the_
     foreach ($d in 'Master', 'Server1', 'Server2') { foreach ($n in $Names) { $w = Join-Path (Join-Path $Root $d) $n; if (Test-Path $w) { Remove-Item $w -Recurse -Force } } }
 }
 if (-not $ExistingWorlds) { Remove-Worlds }
+Set-VoiceChat $false
 
 try {
     # ------------------------------------------------------------ infrastructure
@@ -170,6 +180,8 @@ try {
     if ($Stages -contains 'sync') { Invoke-Node 'tests.js' 'sync' @('--phase', 'main') }
     if ($Stages -contains 'mechanics') { Invoke-Node 'mechanics.js' 'mechanics' }
     if ($Stages -contains 'features') { Invoke-Node 'mechanics.js' 'features' @('--suite', 'features') }
+    # Not G409 (boss bar of the wither), G322 (monsters spawn around players of the other server) and G283 (chest of a ridden llama): open upstream issues
+    if ($Stages -contains 'issues') { Invoke-Node 'mechanics.js' 'issues' @('--only', 'M00,G400,G398,G388,G205,G210,G284,G272,G412,G900,G397') }
 
     if ($Stages -contains 'persistence') {
         if ($Stages -notcontains 'sync') { Invoke-Node 'tests.js' 'sync' @('--phase', 'main') }
@@ -179,7 +191,7 @@ try {
     }
 
     # ------------------------------------------------------------ simulated NA/EU network
-    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'interruption', 'soak' }).Count -gt 0) {
+    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'interruption', 'packs', 'voice', 'soak' }).Count -gt 0) {
         Save-Logs
         if (-not $ExistingWorlds -and $Stages -contains 'wan') { # a new End, so that the dragon can be fought again
             & (Join-Path $Root 'Stop-All.ps1') | Out-Host
@@ -202,6 +214,7 @@ try {
             Set-Wan $WanLatency $WanJitter
             Invoke-Node 'mechanics.js' "mechanics $WanLatency ms" $wan
             Invoke-Node 'mechanics.js' "features $WanLatency ms" ($wan + @('--suite', 'features'))
+            Invoke-Node 'mechanics.js' "issues $WanLatency ms" ($wan + @('--only', 'M00,G398,G900,G397'))
             Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
 
         }
@@ -213,6 +226,31 @@ try {
             & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5
             Invoke-Node 'recovery.js' "long interruption $WanLatency ms" ($wan + $control + @('--only', 'C00,C09'))
             Remove-Item Env:\MULTIPAPER_TEST_JVM
+        }
+        if ($Stages -contains 'packs') {
+            Set-Wan $WanLatency $WanJitter
+            $lag = @('--lag', "$($WanLatency * 2)")
+            Invoke-Node 'packs.js' "resource packs $WanLatency ms" ($wan + $lag)
+            foreach ($stage in 'same', 'different', 'required') {
+                Save-Logs
+                & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host
+                Push-Location $harness; & node packs.js --configure $stage; Pop-Location
+                & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5
+                Invoke-Node 'packs.js' "resource packs $stage" ($wan + $lag + @('--stage', $stage))
+            }
+            Restore-Config
+        }
+        if ($Stages -contains 'voice') {
+            Save-Logs
+            & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2, VelocityTest | Out-Host
+            Set-VoiceChat $true
+            & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2, VelocityTest | Out-Host; Start-Sleep 5
+            Set-Wan $WanLatency $WanJitter
+            Invoke-Node 'voice.js' "voice chat $WanLatency ms" ($wan + $control + @('--lag', "$($WanLatency * 2)"))
+            Save-Logs
+            & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2, VelocityTest | Out-Host
+            Set-VoiceChat $false
+            & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2, VelocityTest | Out-Host; Start-Sleep 5
         }
         if ($Stages -contains 'soak') {
             if ($Stages -contains 'wan' -or $Stages -contains 'interruption') { Save-Logs; & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5 }
@@ -311,6 +349,7 @@ try {
     Clear-TestEnv
     Write-Host '== Stopping the environment' -ForegroundColor Cyan
     & (Join-Path $Root 'Stop-All.ps1') | Out-Host
+    Set-VoiceChat $true
     foreach ($d in 'Server1\mptest', 'Server2\mptest', 'Master\synced-server-files\mptest') { Remove-Item (Join-Path $Root $d) -Recurse -Force -ErrorAction SilentlyContinue }
     . "$PSScriptRoot\Env.ps1"
     if (-not $KeepTestData) {

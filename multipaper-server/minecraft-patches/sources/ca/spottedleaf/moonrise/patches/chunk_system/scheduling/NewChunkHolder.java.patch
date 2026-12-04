@@ -1,6 +1,6 @@
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/NewChunkHolder.java
-@@ -68,6 +_,15 @@
+@@ -68,6 +_,16 @@
  
      public final ChunkTaskScheduler scheduler;
  
@@ -8,6 +8,7 @@
 +    // The main thread checks the owner and then uses it, so only the main thread may take it away (set it to null)
 +    public volatile puregero.multipaper.@org.jspecify.annotations.Nullable ExternalServer externalOwner;
 +    public final java.util.concurrent.atomic.AtomicInteger multiPaperOwnerChanges = new java.util.concurrent.atomic.AtomicInteger();
++    public volatile java.util.concurrent.@org.jspecify.annotations.Nullable CompletableFuture<Void> multiPaperHandover; // We're taking the chunk from its owner, completed once we have its last changes
 +    // MultiPaper end - Chunk owner
 +    public final java.util.Set<puregero.multipaper.ExternalServer> externalSubscribers = java.util.concurrent.ConcurrentHashMap.newKeySet(); // MultiPaper - Chunk subscribers
 +    public volatile boolean hasExternalLockRequest = false; // MultiPaper - Have we sent a request to lock this chunk?

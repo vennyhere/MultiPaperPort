@@ -1,13 +1,13 @@
 // Cross-server gameplay tests. Layout: server1 owns the chunks west of x=30000, server2 owns those east of it.
-// usage: node mechanics.js [--suite features] [--only M01,F02] [--port 25575] [--out file] [--label text]
+// usage: node mechanics.js [--suite features|issues] [--only M01,F02] [--port 25575] [--out file] [--label text]
 'use strict';
 const { sleep, args, log, cmd, probe, createBot, until, test, finish, assert, invCount, Vec3 } = require('./lib');
 const S1 = 'Server1', S2 = 'Server2', W = 'world', BX = 30000, BZ = 30000, Y = 100, BC = BX / 16, ZC = BZ / 16;
 const only = args.only ? args.only.split(',') : null;
 const T = async (id, name, fn) => {
-    if (only ? !only.includes(id) : (id[0] === 'F') !== (args.suite === 'features')) return;
+    if (only ? !only.includes(id) : (args.suite || 'mechanics') !== ({ F: 'features', G: 'issues' }[id[0]] || 'mechanics')) return;
     await reset().catch((e) => log('reset before', id, 'failed:', String(e.message || e)));
-    await test(id, name, fn);
+    await test(id, name, fn, id === 'G210' ? 480000 : undefined);
 };
 const ownersSplit = async () => (await probe(S1, `owner ${W} ${BC - 1} ${ZC}`)).owner === 'local' && (await probe(S2, `owner ${W} ${BC} ${ZC}`)).owner === 'local';
 async function resetOwners() { // redstone and pistons move ownership between servers, give each side its chunks back
@@ -385,6 +385,7 @@ async function setup() {
 
     await T('M25', 'Plugin key-value storage is shared', async () => { const v = `v${Date.now()}`; await probe(S1, `datastorage set mptest ${v}`); assert(await until(async () => (await probe(S2, 'datastorage get mptest')).value === v, 8000), 'value not visible on server2'); return 'written on server1, read on server2'; });
 
-    await require('./features')({ T, a: () => a, b: () => b, setA: (v) => { a = v; }, setB: (v) => { b = v; }, tp, ent, both, num, pl, block, home, clearTagged, S1, S2, W, BX, BZ, Y, BC, ZC });
+    const shared = { T, a: () => a, b: () => b, setA: (v) => { a = v; }, setB: (v) => { b = v; }, tp, ent, both, num, pl, block, home, clearTagged, S1, S2, W, BX, BZ, Y, BC, ZC };
+    await require('./features')(shared); await require('./issues')(shared);
     a.quit(); b.quit(); await sleep(1500); finish();
 })().catch((e) => { log('fatal', e); finish(); });

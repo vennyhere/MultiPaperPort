@@ -87,7 +87,7 @@
 +                    if (multiPaperExternalChunk || puregero.multipaper.MultiPaper.isExternalPlayer(this)) {
 +                        final BlockState multiPaperState = this.level().getBlockState(pos);
 +                        final Block multiPaperBlock = multiPaperState.getBlock();
-+                        final boolean tickOnLocalServer = this instanceof ServerPlayer && (multiPaperBlock instanceof net.minecraft.world.level.block.NetherPortalBlock || multiPaperBlock instanceof net.minecraft.world.level.block.EndPortalBlock || multiPaperBlock instanceof net.minecraft.world.level.block.PowderSnowBlock || multiPaperBlock instanceof net.minecraft.world.level.block.SweetBerryBushBlock || multiPaperBlock instanceof net.minecraft.world.level.block.WebBlock);
++                        final boolean tickOnLocalServer = this instanceof ServerPlayer && (multiPaperBlock instanceof net.minecraft.world.level.block.NetherPortalBlock || multiPaperBlock instanceof net.minecraft.world.level.block.EndPortalBlock || multiPaperBlock instanceof net.minecraft.world.level.block.EndGatewayBlock || multiPaperBlock instanceof net.minecraft.world.level.block.PowderSnowBlock || multiPaperBlock instanceof net.minecraft.world.level.block.SweetBerryBushBlock || multiPaperBlock instanceof net.minecraft.world.level.block.WebBlock);
 +                        if (!(tickOnLocalServer && puregero.multipaper.MultiPaper.isRealPlayer(this)) && multiPaperExternalChunk) return true;
 +                        if (tickOnLocalServer && puregero.multipaper.MultiPaper.isExternalPlayer(this)) return true;
 +                    }
@@ -282,7 +282,7 @@
                      org.bukkit.Bukkit.getPluginManager().callEvent(event);
                  }
                  if (event.isCancelled()) {
-@@ -3330,6 +_,12 @@
+@@ -3330,6 +_,13 @@
                          .forEach(entity2 -> CriteriaTriggers.START_RIDING_TRIGGER.trigger((ServerPlayer)entity2));
                  }
  
@@ -291,6 +291,7 @@
 +                if (puregero.multipaper.MultiPaperEntitiesHandler.getControllingPassenger(multiPaperRootVehicle) == this && puregero.multipaper.MultiPaper.isChunkLocal(this.level.getChunkIfLoaded(multiPaperRootVehicle.blockPosition())) && this instanceof puregero.multipaper.ExternalPlayer player) {
 +                    puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(multiPaperRootVehicle, List.of(player.externalServerConnection.externalServer));
 +                }
++                puregero.multipaper.MultiPaperEntitiesHandler.onPassengersChanged(this, this.vehicle);
 +                // MultiPaper end
                  return true;
              } else {
@@ -329,7 +330,7 @@
      public void ejectPassengers() {
          for (int i = this.passengers.size() - 1; i >= 0; i--) {
              this.passengers.get(i).stopRiding();
-@@ -3355,9 +_,25 @@
+@@ -3355,9 +_,27 @@
      public void removeVehicle(boolean suppressCancellation) {
          // Paper end - Force entity dismount during teleportation
          if (this.vehicle != null) {
@@ -350,6 +351,8 @@
 +
 +                this.closeInventoriesRecursive(entity.getRootVehicle()); // Close any open inventories on the vehicle
 +                puregero.multipaper.externalserverprotocol.EntityUpdateWithDependenciesPacket.sendVehicleAndPassengersPacketsRecursivelyToServers(entity.getRootVehicle(), servers);
++            } else if (this.vehicle == null) {
++                puregero.multipaper.MultiPaperEntitiesHandler.onPassengersChanged(this, entity);
 +            }
 +            // MultiPaper end
              Entity.RemovalReason removalReason = this.getRemovalReason();

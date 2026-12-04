@@ -16,11 +16,12 @@
  
      // CraftBukkit start
      private org.bukkit.craftbukkit.CraftServer cserver;
-@@ -221,6 +_,7 @@
+@@ -221,6 +_,8 @@
  
          // player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(this.players)); // CraftBukkit - replaced with loop below
          this.players.add(player);
 +        if (!(player instanceof puregero.multipaper.ExternalPlayer)) this.localPlayers.add(player); // MultiPaper
++        puregero.multipaper.MultiPaperResourcePackHandler.onJoin(player); // MultiPaper
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          // this.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player))); // CraftBukkit - replaced with loop below
@@ -89,7 +90,7 @@
          return playerQuitEvent.quitMessage(); // Paper - Adventure
      }
  
-@@ -578,6 +_,7 @@
+@@ -578,12 +_,14 @@
  
          for (ServerPlayer serverPlayer : this.players) {
              if (serverPlayer.getUUID().equals(profileId) || (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.isProxyOnlineMode() && serverPlayer.getGameProfile().name().equalsIgnoreCase(profile.name()))) { // Paper - validate usernames
@@ -97,6 +98,13 @@
                  set.add(serverPlayer);
              }
          }
+ 
+         ServerPlayer serverPlayer1 = this.playersByUUID.get(profileId);
+         if (serverPlayer1 != null) {
++            if (puregero.multipaper.MultiPaper.isExternalPlayer(serverPlayer1)) puregero.multipaper.MultiPaperResourcePackHandler.onLogin(serverPlayer1); // MultiPaper
+             set.add(serverPlayer1);
+         }
+ 
 @@ -596,6 +_,12 @@
  
      // Paper start - respawn event

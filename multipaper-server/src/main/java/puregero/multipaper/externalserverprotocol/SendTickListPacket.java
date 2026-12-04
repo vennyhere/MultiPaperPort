@@ -106,7 +106,7 @@ public class SendTickListPacket extends ExternalServerPacket {
                 protoChunk.blockTicks = ProtoChunkTicks.load(blockTickList());
                 protoChunk.fluidTicks = ProtoChunkTicks.load(fluidTickList());
             } else {
-                LOGGER.warn("Received tick lists for an unloaded chunk " + world + "," + cx + "," + cz);
+                LOGGER.debug("Received tick lists for an unloaded chunk " + world + "," + cx + "," + cz);
             }
         });
     }

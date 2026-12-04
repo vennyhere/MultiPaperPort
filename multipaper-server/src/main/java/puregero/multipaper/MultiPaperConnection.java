@@ -27,6 +27,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.craftbukkit.CraftWorld;
 import puregero.multipaper.config.MultiPaperConfiguration;
+import puregero.multipaper.externalserverprotocol.ChunkHandoverPacket;
 import puregero.multipaper.externalserverprotocol.EntityRemovePacket;
 import puregero.multipaper.externalserverprotocol.SendChunkPacket;
 import puregero.multipaper.externalserverprotocol.EntityUpdateNBTPacket;
@@ -349,21 +350,15 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
 
         NewChunkHolder newChunkHolder = MultiPaper.getChunkHolder(message.world, message.cx, message.cz);
         if (newChunkHolder != null) {
-            if (newChunkHolder.externalOwner != null && newChunkHolder.externalOwner.isMe() && server != null && !server.isMe()) {
-                if (newChunkHolder.getCurrentChunk() instanceof LevelChunk levelChunk) {
-                    server.getConnection().send(new SendEntitiesPacket(levelChunk));
-                    server.getConnection().send(new SendTickListPacket(levelChunk));
-                } else {
-                    LOGGER.warn("Chunk " + message.cx + ", " + message.cz + " in world " + message.world + " is not a level chunk, but we own it and want to send tick list to " + server.getName());
-                }
-            }
             final int change = newChunkHolder.multiPaperOwnerChanges.incrementAndGet();
-            if (server == null || server.isMe()) {
-                MultiPaper.runSync(() -> {
-                    if (newChunkHolder.multiPaperOwnerChanges.get() == change) { // The owner may have changed again
-                        newChunkHolder.externalOwner = server;
-                    }
-                });
+            final CompletableFuture<Void> handover = newChunkHolder.multiPaperHandover;
+            if (server != null && !server.isMe() && (MultiPaper.isChunkLocal(newChunkHolder) || handover != null && !handover.isDone())) {
+                // Another server takes the chunk from us. It waits for our last changes, so it's ours until the main thread has sent them
+                MultiPaper.runSync(() -> ChunkHandoverPacket.handOver(newChunkHolder, server, change));
+            } else if (server != null && server.isMe() && handover != null) {
+                handover.whenComplete((v, e) -> setOwnerSync(newChunkHolder, server, change));
+            } else if (server == null || server.isMe()) {
+                setOwnerSync(newChunkHolder, server, change);
             } else {
                 newChunkHolder.externalOwner = server;
                 MultiPaper.runSync(() -> {
@@ -380,6 +375,14 @@ public class MultiPaperConnection extends ServerBoundMessageHandler {
             }
         }
 
+    }
+
+    private static void setOwnerSync(NewChunkHolder newChunkHolder, ExternalServer server, int change) {
+        MultiPaper.runSync(() -> {
+            if (newChunkHolder.multiPaperOwnerChanges.get() == change) { // The owner may have changed again
+                newChunkHolder.externalOwner = server;
+            }
+        });
     }
 
     @Override

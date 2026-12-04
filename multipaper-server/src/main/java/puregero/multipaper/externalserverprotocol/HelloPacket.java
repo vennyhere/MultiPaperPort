@@ -62,6 +62,13 @@ public class HelloPacket extends ExternalServerPacket {
 
     @Override
     public void handle(ExternalServerConnection connection) {
+        if (bungeecordName.equals(MultiPaperConfiguration.get().masterConnection.myName)) {
+            LOGGER.error("Connected to myself at " + connection.getChannel().remoteAddress() + " instead of another server. Either that server also has the name " + bungeecordName
+                    + ", or the address it has given to the Master leads here. Set server-ip in its server.properties, or -Dserver.address, to an address where this server can reach it");
+            connection.terminate();
+            return;
+        }
+
         connection.externalServer = MultiPaper.getConnection().getOrCreateServer(bungeecordName);
         connection.setSession(sessionId, supportedCompressionFlags);
 

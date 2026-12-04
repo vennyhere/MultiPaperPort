@@ -156,6 +156,8 @@ public class PlayerCreatePacket extends ExternalServerPacket {
             player.getBukkitEntity().data.putAll(data);
             player.getBukkitEntity().persistentData.clear();
             player.getBukkitEntity().persistentData.putAll(persistentData);
+            puregero.multipaper.voicechat.VoiceChat.onExternalPlayerJoin(player);
+            puregero.multipaper.MultiPaperResourcePackHandler.onExternalPlayerJoin(player);
             PlayerJoinExternalServerEvent playerJoinExternalServerEvent = new PlayerJoinExternalServerEvent(gameProfile.id(), gameProfile.name(), MultiPaperConfiguration.get().masterConnection.myName);
             Bukkit.getPluginManager().callEvent(playerJoinExternalServerEvent);
         });

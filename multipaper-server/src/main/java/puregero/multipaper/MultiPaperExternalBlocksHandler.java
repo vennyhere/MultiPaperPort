@@ -10,6 +10,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import puregero.multipaper.externalserverprotocol.ChunkHandoverPacket;
 import puregero.multipaper.externalserverprotocol.SendTickListPacket;
 import puregero.multipaper.mastermessagingprotocol.ChunkKey;
 import puregero.multipaper.mastermessagingprotocol.messages.masterbound.RequestChunkOwnershipMessage;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 public class MultiPaperExternalBlocksHandler {
 
     private static final Logger LOGGER = LogManager.getLogger(MultiPaperExternalBlocksHandler.class.getSimpleName());
+    private static final int MAX_HANDOVER_WAIT_MS = 100;
     private static final HashSet<NewChunkHolder> scheduledChunks = new HashSet<>();
     private static final List<CompletableFutureWithKey<HashSet<NewChunkHolder>, Boolean>> takingControlOf = new ArrayList<>();
 
@@ -130,11 +132,17 @@ public class MultiPaperExternalBlocksHandler {
                 world = newChunkHolder.world.getWorld().getName();
             }
 
+            ChunkHandoverPacket.expect(newChunkHolder);
             chunkKeys[i++] = new ChunkKey(newChunkHolder.world.getWorld().getName(), newChunkHolder.chunkX, newChunkHolder.chunkZ);
         }
 
         MultiPaper.getConnection().sendAndAwaitReply(new RequestChunkOwnershipMessage(world, chunkKeys), BooleanMessageReply.class)
-                .thenAccept(message -> MultiPaper.runSync(() -> future.complete(message.result))); // After the new owners have been set, which happens on the main thread as well
+                .thenAccept(message -> {
+                    // Wait a moment for the last changes of the previous owners, but a slow one mustn't stop our server. The chunks are ticked once they have arrived
+                    CompletableFuture<?>[] handovers = neighbours.stream().map(holder -> holder.multiPaperHandover).filter(java.util.Objects::nonNull).toArray(CompletableFuture[]::new);
+                    (message.result ? CompletableFuture.allOf(handovers).copy().completeOnTimeout(null, MAX_HANDOVER_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) : CompletableFuture.<Void>completedFuture(null))
+                            .thenRun(() -> MultiPaper.runSync(() -> MultiPaper.runSync(() -> future.complete(message.result)))); // After the new owners have been set, which is scheduled on the main thread as well
+                });
 
         return future;
     }

@@ -9,11 +9,12 @@
      // CraftBukkit start - data containers
      private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
      public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer;
-@@ -51,12 +_,15 @@
+@@ -51,12 +_,16 @@
      private BlockState blockState;
      private DataComponentMap components = DataComponentMap.EMPTY;
  
 +    public final net.minecraft.resources.@org.jspecify.annotations.Nullable Identifier minecraftKey; // MultiPaper
++    public boolean multiPaperChanged = true; // MultiPaper - Has this server changed the data since it was loaded or sent? Only then other servers may get it from us if we don't own the chunk
 +
      public BlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
          this.type = type;
@@ -25,7 +26,21 @@
      }
  
      private void validateBlockState(BlockState state) {
-@@ -242,6 +_,7 @@
+@@ -223,6 +_,7 @@
+                 BlockEntity var7;
+                 try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(blockEntity.problemPath(), LOGGER)) {
+                     blockEntity.loadWithComponents(TagValueInput.create(scopedCollector, registries, tag));
++                    blockEntity.multiPaperChanged = false; // MultiPaper
+                     var7 = blockEntity;
+                 }
+ 
+@@ -237,11 +_,13 @@
+     public void setChanged() {
+         if (this.level != null) {
+             if (ignoreBlockEntityUpdates) return; // Paper - Perf: Optimize Hoppers
++            this.multiPaperChanged = true; // MultiPaper
+             setChanged(this.level, this.worldPosition, this.blockState);
+         }
      }
  
      protected static void setChanged(Level level, BlockPos pos, BlockState state) {
