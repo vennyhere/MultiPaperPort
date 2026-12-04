@@ -2,7 +2,7 @@
 #
 #   .\Test-All.ps1                   full run (about 1.5 hours, 30 minutes of it are the soak test)
 #   .\Test-All.ps1 -Quick            infrastructure and basic cross-server sync only
-#   .\Test-All.ps1 -Stages wan,soak  only these stages: sync, mechanics, features, persistence, latency, wan, soak, options
+#   .\Test-All.ps1 -Stages wan,soak  only these stages: sync, mechanics, features, persistence, latency, wan, interruption, soak, options
 #   .\Test-All.ps1 -SoakMinutes 120  longer soak
 #   .\Test-All.ps1 -KeepTestData     don't restore the world/player data that existed before the run
 #   .\Test-All.ps1 -ExistingWorlds   test with the current worlds instead of newly generated ones
@@ -18,7 +18,7 @@
 # accounts; the online-mode Velocity on 25565 is left as configured.
 param([switch]$Quick, [switch]$KeepTestData, [switch]$ExistingWorlds, [int[]]$Latencies = @(50, 100, 150, 200), [int]$SoakMinutes = 30,
     [int]$WanLatency = 50, [int]$WanJitter = 10,
-    [string[]]$Stages = @('sync', 'mechanics', 'features', 'persistence', 'latency', 'wan', 'soak', 'options'))
+    [string[]]$Stages = @('sync', 'mechanics', 'features', 'persistence', 'latency', 'wan', 'interruption', 'soak', 'options'))
 if ($Quick) { $Stages = @('sync') }
 
 . "$PSScriptRoot\Env.ps1"
@@ -179,7 +179,7 @@ try {
     }
 
     # ------------------------------------------------------------ simulated NA/EU network
-    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'soak' }).Count -gt 0) {
+    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'interruption', 'soak' }).Count -gt 0) {
         Save-Logs
         if (-not $ExistingWorlds -and $Stages -contains 'wan') { # a new End, so that the dragon can be fought again
             & (Join-Path $Root 'Stop-All.ps1') | Out-Host
@@ -204,6 +204,9 @@ try {
             Invoke-Node 'mechanics.js' "features $WanLatency ms" ($wan + @('--suite', 'features'))
             Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
 
+        }
+        if ($Stages -contains 'interruption') {
+            Set-Wan $WanLatency $WanJitter
             # Servers that give up on their connection after 3000 packets, to test what happens then
             Save-Logs
             $env:MULTIPAPER_TEST_JVM = '-Dmultipaper.peer.maxunconfirmedpackets=3000'
@@ -212,7 +215,7 @@ try {
             Remove-Item Env:\MULTIPAPER_TEST_JVM
         }
         if ($Stages -contains 'soak') {
-            if ($Stages -contains 'wan') { Save-Logs; & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5 }
+            if ($Stages -contains 'wan' -or $Stages -contains 'interruption') { Save-Logs; & (Join-Path $Root 'Stop-All.ps1') -Only Server1, Server2 | Out-Host; & (Join-Path $Root 'Start-All.ps1') -Only Server1, Server2 | Out-Host; Start-Sleep 5 }
             Set-Wan $WanLatency $WanJitter
             Invoke-Node 'soak.js' "soak $SoakMinutes min $WanLatency ms" ($wan + $control + @('--minutes', "$SoakMinutes", '--drops', "$WanMasterPorts,$WanPeerPorts"))
         }
@@ -294,7 +297,7 @@ try {
         foreach ($line in Get-Content $l) {
             $time = if ($line -match '^\[(\d\d:\d\d:\d\d)') { [TimeSpan]$Matches[1] } else { $null }
             # Requests to a server that was killed, or whose link was cut on purpose, may time out
-            if ($time -and $line -match 'Lost the connection to external server|has disconnected$') { $cutAt = $time }
+            if ($time -and $line -match 'Lost the connection to external server|Lost connection to /|has disconnected$') { $cutAt = $time }
             if ($line -cnotmatch $bad) { continue }
             if ($line -match 'Timed out reading' -and $time -and ($time - $cutAt).TotalSeconds -lt 200) { continue }
             if (-not ($known | Where-Object { $line -match $_ })) { "$($l.Name): $line" }

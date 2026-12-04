@@ -299,7 +299,7 @@ Then reopen your terminal and verify that the compatible version is being used.
 
 ## Documentation
 
-- [Deployment guide](docs/DEPLOYMENT.md): setting up the Master, the servers and Velocity, different regions, known limitations
+- [Deployment guide](docs/DEPLOYMENT.md): setting up the Master, the servers and Velocity, different regions, good to know
 - [Configuration options](MULTIPAPER_YAML.md)
 - [Developing a multi-server plugin](DEVELOPING_A_MULTISERVER_PLUGIN.md)
 - [Progress](docs/PROGRESS.md), [feature parity](docs/FEATURE_PARITY.md) and [test results](docs/TEST_RESULTS.md)

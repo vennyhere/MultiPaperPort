@@ -1,17 +1,13 @@
-# Progress (2026-12-03)
+# Progress (2026-12-04)
 
-**Update 2026-12-03 14:30:** tridents and arrows between servers are fixed, piercing works (F36-F39). Gameplay suites on this build: 65 of 65
-passed, two of them after a mistake in the test was corrected. The complete run has not been repeated yet.
-
-**Update 2026-12-03 12:20:** playing with two real accounts showed three bugs the automated clients had missed (position after
-`/server`, a kick when players on two servers chat, running particles that never stopped). They are fixed and covered by the new tests
-F29-F32 and the client checks `X-client`. The numbers below are from the build before it: the complete run has to be repeated. Chat between
-two real accounts on different servers works now.
-
-Overall completion: 100% of the 39 acceptance areas pass
+Overall completion: 100% of the 44 acceptance areas pass
 Build status: PASS
-Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 111 of the 149 (74%) verified by tests, 38 compared with upstream by hand only
-Tests passed: 186/187 in the last complete run, on the jars of the morning of 2026-12-03. The one failure passed 3 of 3 times when repeated, see TEST_RESULTS.md
+Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 112 of the 149 (75%) verified by tests, 37 compared with upstream by hand only
+Tests passed: 251/252 on the final jars, in two parts. The one failure (C09) was a mistake in the test, the corrected test passed on the same jars, see TEST_RESULTS.md
+
+The three complete runs before it each found rare bugs, which are fixed: 245/248 (chunks changed their owner while servers were cut off), 230/233
+(placing a block right after an item change, fall damage of smash attacks, slow chunks after a teleport), 231/233 (dropped items at the border
+could be merged by two servers at once and were lost).
 
 Completed:
 - Server, API and Master ported to 1.21.11
@@ -20,12 +16,12 @@ Completed:
 
 - 2026-12-03: login with a real Minecraft account through the online-mode Velocity proxy, and `/server` to server2 and back
 
-Remaining: the complete test run on the newest jars
+Remaining: nothing known
 
 Blockers: none
 
 Not tested: Minecraft clients of real players in different regions (the latency was simulated), more than 4 players at once,
-more than 2 servers, soak runs longer than 30 minutes, Linux, BungeeCord, Bedrock players through Floodgate, third party plugins.
+more than 2 servers, soak runs longer than 30 minutes (15 minutes on the final jars), Linux, BungeeCord, Bedrock players through Floodgate, third party plugins.
 
 ## Working on the source
 - Rebuild and redeploy: stop the test servers, then `bash tools/rebuild-jar.sh`. Run single suites with `tools/wan-test.ps1`.

@@ -16,3 +16,5 @@ Too many packets are waiting to be sent
 Failed to flush log messages before plugin unload
 # Vanilla: large dripstone tries to place blocks too far away, the game refuses it and says so
 Detected setBlock in a far chunk .*large_dripstone
+# The link proxy accepts a connection to a Master that is away and resets it at once, the server tries again (C08)
+^java\.net\.SocketException: Connection reset

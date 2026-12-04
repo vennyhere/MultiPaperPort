@@ -10,7 +10,7 @@ function Stop-Orphans([string]$Name) {
     $marker = "$(Get-ComponentMarker $Name) "
     Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($marker) } | ForEach-Object {
         Write-Warning "terminating a leftover $Name process (pid $($_.ProcessId))"
-        Stop-Process -Id $_.ProcessId -Force
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue # it may have ended in the meantime
     }
 }
 
@@ -34,12 +34,12 @@ foreach ($name in $order) {
         Write-Host "$name stopped" -ForegroundColor Green
     } else {
         Write-Warning "$name did not stop within $TimeoutSeconds s, terminating pid $($proc.Id)"
-        Stop-Process -Id $proc.Id -Force
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     }
 
     # The supervisor exits on its own once java has exited
     $sup = Get-SupervisorProcess $name
-    if ($sup -and -not $sup.WaitForExit(10000)) { Stop-Process -Id $sup.Id -Force }
+    if ($sup -and -not $sup.WaitForExit(10000)) { Stop-Process -Id $sup.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item (Get-CommandFile $name) -ErrorAction SilentlyContinue
     Stop-Orphans $name
 }

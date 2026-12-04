@@ -178,7 +178,7 @@ async function masterOutage(how) {
         const owners = () => both(async (s) => `${(await probe(s, `owner ${W} ${BC - 1} ${ZC}`)).owner}/${(await probe(s, `owner ${W} ${BC} ${ZC}`)).owner}`), held0 = await owners();
         const g0 = gone(), u0 = up();
         await ctl('block?on=1&port=25566,25567'); await ctl('drop?port=25566,25567');
-        let n = 0; const busy = setInterval(() => { for (const [s, x] of [[S1, BX - 16], [S2, BX]]) { const f = n++; cmd(s, `fill ${x} ${Y + 10} ${BZ} ${x + 15} ${Y + 10} ${BZ + 15} minecraft:${f % 4 < 2 ? 'glass' : 'air'}`); } }, 500);
+        let n = 0; const busy = setInterval(() => { for (const [s, x] of [[S1, BX - 64], [S2, BX]]) { const f = n++; /* 16 chunks, the servers give up after 3000 packets */ cmd(s, `fill ${x} ${Y + 10} ${BZ - 32} ${x + 63} ${Y + 10} ${BZ + 31} minecraft:${f % 4 < 2 ? 'glass' : 'air'}`); } }, 500);
         const ok = await until(() => { const g = gone(); return g[0] > g0[0] && g[1] > g0[1]; }, 150000, 500); clearInterval(busy); assert(ok, 'the servers never gave up');
         // Scheduled ticks on both sides of the border: a server takes over the chunks of such a contraption, but not while its copy of them is outdated
         await cmd(S1, `fill ${BX - 1} ${Y + 1} ${BZ + 6} ${BX} ${Y + 1} ${BZ + 6} minecraft:gravel`); await cmd(S2, `fill ${BX - 1} ${Y + 1} ${BZ + 7} ${BX} ${Y + 1} ${BZ + 7} minecraft:gravel`); await sleep(1500);

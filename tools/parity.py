@@ -61,7 +61,7 @@ AREAS = [
 ]
 
 # Failed once in the final run, then passed when repeated on the same jars
-RERUN = {}
+RERUN = {'C09': 'It failed in the first part because the test made too little traffic for the servers to give up. The corrected test passed on the same jars'}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 runs = []
