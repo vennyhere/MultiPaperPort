@@ -167,6 +167,15 @@ public class MultiPaperChunkHandler {
 
         // These updates can make the server run other tasks, including other block updates
         final ChunkAccess previousBlockUpdateChunk = blockUpdateChunk;
+
+        // The owner sends our changes back to us. If we've changed the block again since then, the owner has to get that
+        // change before this older one replaces it here, otherwise it'd be lost
+        if (chunk instanceof LevelChunk levelChunk && !MultiPaper.isChunkLocal(holder) && hasUnsentChange(holder, packet)) {
+            blockUpdateChunk = null;
+            holder.vanillaChunkHolder.broadcastChangesToOtherServers(levelChunk);
+            blockUpdateChunk = previousBlockUpdateChunk;
+        }
+
         final boolean previousAddChangesToPlayersOnly = holder.vanillaChunkHolder.addChangesToPlayersOnly;
 
         // Only send changes we make below to players, not other servers
@@ -179,6 +188,16 @@ public class MultiPaperChunkHandler {
             holder.vanillaChunkHolder.addChangesToPlayersOnly = previousAddChangesToPlayersOnly;
             blockUpdateChunk = previousBlockUpdateChunk;
         }
+    }
+
+    private static boolean hasUnsentChange(NewChunkHolder holder, Packet<?> packet) {
+        boolean[] found = new boolean[1];
+        if (packet instanceof ClientboundBlockUpdatePacket update) {
+            found[0] = holder.vanillaChunkHolder.hasUnsentChange(update.getPos());
+        } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+            update.runUpdates((pos, state) -> found[0] |= holder.vanillaChunkHolder.hasUnsentChange(pos));
+        }
+        return found[0];
     }
 
     private static void handleBlockUpdate(UUID world, ServerLevel level, NewChunkHolder holder, ChunkAccess chunk, Packet<?> packet, int depth) {

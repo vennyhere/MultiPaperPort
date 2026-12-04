@@ -161,6 +161,8 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - An item that crossed a chunk border and was merged into another one in the same tick was sent as an empty entity.
 - A position for an entity that has not arrived yet is tried again a tick later. It is ignored now if the entity has arrived in the meantime and
   belongs to this server or is a projectile: it is older than the entity, and put tridents and arrows back after they had hit a player.
+- A block that a command or plugin changed twice in the chunk of another server could lose the second change: the owner sends the first one back,
+  and it replaced the second one before that had been sent. Unsent changes of the same block are sent first now (F45).
 - **Damage that an entity changes itself** (ender dragon, rolled-up armadillo) is changed by its owner only. `HurtEntityPacket` carries the
   original damage and the part of the dragon that was hit, otherwise the dragon took 2.5 instead of 6 damage from the other server.
 - Placing a block in another server's chunk was forwarded by the network thread, before the main thread had handled the change of the held

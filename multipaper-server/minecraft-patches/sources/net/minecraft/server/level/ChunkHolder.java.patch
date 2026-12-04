@@ -35,7 +35,7 @@
              return !flag;
          }
      }
-@@ -272,7 +_,50 @@
+@@ -272,10 +_,60 @@
          return this.hasChangedSections || !this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty();
      }
  
@@ -48,6 +48,13 @@
 +        } finally {
 +            this.broadcastingToOtherServersOnly = false;
 +        }
++    }
++
++    public boolean hasUnsentChange(BlockPos pos) {
++        int sectionIndex = this.levelHeightAccessor.getSectionIndex(pos.getY());
++        if (!this.hasChangedSections || sectionIndex < 0 || sectionIndex >= this.changedBlocksPerSection.length) return false;
++        ShortSet set = this.changedBlocksPerSection[sectionIndex];
++        return set != null && set.contains(SectionPos.sectionRelativePos(pos));
 +    }
 +
 +    private boolean broadcastBlockToPlayersLater(BlockPos blockPos) {
@@ -85,7 +92,11 @@
 +        // MultiPaper end
          if (this.hasChangesToBroadcast()) {
              Level level = chunk.getLevel();
-             if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
+-            if (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty()) {
++            if (!this.broadcastingToOtherServersOnly && (!this.skyChangedLightSectionFilter.isEmpty() || !this.blockChangedLightSectionFilter.isEmpty())) { // MultiPaper - keep light changes for the players
+                 List<ServerPlayer> players = this.moonrise$getPlayers(true); // Paper - rewrite chunk system
+                 if (!players.isEmpty()) {
+                     ClientboundLightUpdatePacket clientboundLightUpdatePacket = new ClientboundLightUpdatePacket(
 @@ -295,12 +_,13 @@
                      ShortSet set = this.changedBlocksPerSection[i];
                      if (set != null) {

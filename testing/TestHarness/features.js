@@ -399,12 +399,23 @@ for (const thing of ['snowball', 'egg']) { await arena(bx); const w = watch(); c
     });
 
     await T('F44', 'A rolled-up armadillo of the other server takes the right damage', async () => {
-        const hp = async (s) => Number(/data: ([\d.]+)f/.exec(String(await cmd(s, 'data get entity @e[tag=arma,limit=1] Health', /entity data|No entity/)))?.[1]);
+        const hp = async (s) => Number((await cmd(s, 'data get entity @e[tag=arma,limit=1] Health', /entity data: ([\d.]+)f|No entity/))[1]);
         for (const [own, other, x] of [[S1, S2, BX - 6.5], [S2, S1, BX + 6.5]]) {
             await both((s) => cmd(s, 'kill @e[type=!player]')); await cmd(own, `summon minecraft:armadillo ${x} ${Y + 1} ${BZ + 8.5} {Tags:["arma"],NoAI:1b,state:"scared"}`, /Summoned/);
             assert(await until(async () => (await both(hp)).every((h) => h === 12), 8000), `health before ${await both(hp)}`);
             await cmd(other, 'damage @e[tag=arma,limit=1] 5 minecraft:generic'); await until(async () => (await both(hp)).every((h) => h === 10), 4000); const h = await both(hp); assert(h.every((v) => v === 10), `5 damage, halved by the shell, left ${h} of 12 health instead of 10`);
         }
         await both((s) => cmd(s, 'kill @e[tag=arma]')); return '12 to 10 from both servers';
+    });
+
+    await T('F45', 'A block that is changed twice in the chunk of the other server keeps the last change', async () => {
+        const own = async (s, x) => (await probe(s, `owner ${W} ${x >> 4} ${BZ >> 4}`)).owner; let n = 0;
+        try {
+            for (let r = 0; r < 3; r++) for (const x of [BX - 16, BX]) {
+                const s = await own(S1, x) === 'local' ? S2 : S1; assert(await own(s, x) === 'external', `${s} does not see an owner of the chunk`); await probe(s, `settwice ${W} ${x} ${Y + 14} ${BZ}`); await sleep(3000);
+                const c = await both(async (q) => num(await probe(q, `count ${W} ${x} ${Y + 14} ${BZ} BRICKS`), 'count')); assert(c.every((v) => v === 256), `round ${r + 1}, changed by ${s}: ${c} of 256 blocks have the last change`); n += 256;
+            }
+        } finally { await cmd(S1, `fill ${BX - 16} ${Y + 14} ${BZ} ${BX + 15} ${Y + 14} ${BZ + 15} minecraft:air`); }
+        return `${n} blocks, 1 to 20 ticks between both changes`;
     });
 };

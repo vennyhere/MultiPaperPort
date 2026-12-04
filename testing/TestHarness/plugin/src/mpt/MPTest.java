@@ -93,6 +93,23 @@ public class MPTest extends JavaPlugin implements Listener {
                 }
                 return "hash=" + h + ";blocks=" + n;
             }
+            case "settwice": { // a layer of a chunk: every block is set now and again 1 to 20 ticks later, at the end of the tick like commands do
+                World w = Bukkit.getWorld(a[2]); int x = Integer.parseInt(a[3]), y = Integer.parseInt(a[4]), z = Integer.parseInt(a[5]);
+                for (int i = 0; i < 256; i++) w.getBlockAt(x + i % 16, y, z + i / 16).setType(Material.GLASS, false);
+                Bukkit.getPluginManager().registerEvents(new Listener() {
+                    int tick = 0;
+                    @EventHandler public void on(com.destroystokyo.paper.event.server.ServerTickEndEvent e) {
+                        for (int i = tick++; i < 256; i += 20) w.getBlockAt(x + i % 16, y, z + i / 16).setType(Material.BRICKS, false);
+                        if (tick == 20) HandlerList.unregisterAll(this);
+                    }
+                }, this);
+                return "ok=true";
+            }
+            case "count": { // blocks of a type in a layer of a chunk
+                World w = Bukkit.getWorld(a[2]); int n = 0;
+                for (int i = 0; i < 256; i++) if (w.getBlockAt(Integer.parseInt(a[3]) + i % 16, Integer.parseInt(a[4]), Integer.parseInt(a[5]) + i / 16).getType() == Material.valueOf(a[6])) n++;
+                return "count=" + n;
+            }
             case "dump": { // the blocks of a cuboid, one per line
                 World w = Bukkit.getWorld(a[2]); getDataFolder().mkdirs(); java.io.File f = new java.io.File(getDataFolder(), "dump.txt");
                 try (var out = new java.io.PrintWriter(f)) { for (int x = Integer.parseInt(a[3]); x <= Integer.parseInt(a[6]); x++) for (int y = Integer.parseInt(a[4]); y <= Integer.parseInt(a[7]); y++) for (int z = Integer.parseInt(a[5]); z <= Integer.parseInt(a[8]); z++) out.println(x + "," + y + "," + z + " " + w.getBlockAt(x, y, z).getBlockData().getAsString()); }
