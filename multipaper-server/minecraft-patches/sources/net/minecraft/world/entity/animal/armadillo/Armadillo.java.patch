@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/animal/armadillo/Armadillo.java
++++ b/net/minecraft/world/entity/animal/armadillo/Armadillo.java
+@@ -303,7 +_,7 @@
+ 
+     @Override
+     public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount) {
+-        if (this.isScared()) {
++        if (this.isScared() && puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(this) == null) { // MultiPaper - the owner reduces the damage
+             amount = (amount - 1.0F) / 2.0F;
+         }
+ 

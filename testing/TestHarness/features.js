@@ -154,8 +154,10 @@ module.exports = async (c) => {
         const ok = await until(async () => { const r = await both((s) => world(s, E)); return r.every((q) => q.dragon && q.dragon !== 'none' && q.dragon !== 'dead') ? r : null; }, 60000, 1000); if (!ok) { const r = await both((s) => world(s, E)); assert(false, `dragon ${r.map((q) => q.dragon)}, killed before ${r.map((q) => q.killed)}`); }
         const own = await both((s) => cmd(s, 'execute in minecraft:the_end run data get entity @e[type=minecraft:ender_dragon,limit=1] Health', /entity data|No entity/)); void own; const h0 = num(ok[0], 'dragon'); await both((s) => cmd(s, 'execute in minecraft:the_end run kill @e[type=minecraft:end_crystal]'));
         // Each server hits it once. It can't be hurt twice within half a second, so wait for the first hit to arrive
-        const hit = async (s, n, below) => { for (let i = 0; i < 4; i++) { await cmd(s, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 20 minecraft:player_attack by ${n}`); if (await until(async () => (await both((q) => world(q, E))).every((w) => num(w, 'dragon') < below), 4000, 300)) return; } assert(false, `the hit from ${s} did nothing`); };
-        await hit(S2, B(), h0 - 4); await hit(S1, A(), Math.min(...(await both((s) => world(s, E))).map((w) => num(w, 'dragon'))) - 4);
+        const health_ = async () => { const q = (await both((s) => world(s, E))).map((w) => num(w, 'dragon')); return q.every((v) => v > 0) ? q : null; }; // null while a server doesn't have the dragon loaded
+        // 20 damage to the body is 6, also when the dragon belongs to the other server. Crystals that aren't loaded yet may heal it a little
+        const hit = async (s, n) => { for (let i = 0; i < 4; i++) { const before = await until(health_, 20000, 300); assert(before, 'the dragon is not loaded on both servers'); await cmd(s, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 20 minecraft:player_attack by ${n}`); const after = await until(async () => { const q = await health_(); return q && q.every((v) => v < before[0] - 1) ? q : null; }, 4000, 300); if (after) { assert(before[0] - after[0] >= 4 && before[0] - after[0] <= 7, `the hit from ${s} did ${before[0] - after[0]} damage instead of 6`); return; } } assert(false, `the hit from ${s} did nothing`); };
+        await hit(S2, B()); await hit(S1, A());
         let r = await until(async () => { const q = await both((s) => world(s, E)); return q.every((w) => num(w, 'dragon') < h0 - 8) && Math.abs(num(q[0], 'dragon') - num(q[1], 'dragon')) < 3 ? q : null; }, 10000, 400); assert(r, `dragon health ${(await both((s) => world(s, E))).map((q) => q.dragon)}, was ${h0}`); // Players get the bar from the server that owns the fight, so check what their clients show
         const bars = () => [c.a(), c.b()].map((p) => p.bossBars.map((q) => q.health)); const barsOk = await until(async () => { r = await both((s) => world(s, E)); return bars().every((q) => q.length === 1 && Math.abs(q[0] - num(r[0], 'dragon') / 200) < 0.03); }, 8000, 400); assert(barsOk, `boss bars of the players ${JSON.stringify(bars())}, health ${r.map((w) => w.dragon)}`);
         const health = r[0].dragon; await cmd(S1, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 1000 minecraft:player_attack by ${A()}`); await cmd(S2, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 1000 minecraft:player_attack by ${B()}`);
@@ -394,5 +396,15 @@ for (const thing of ['snowball', 'egg']) { await arena(bx); const w = watch(); c
             }
         } finally { await both((s) => cmd(s, 'kill @e[type=item]')); }
         return '4 times 28 items, all are still there';
+    });
+
+    await T('F44', 'A rolled-up armadillo of the other server takes the right damage', async () => {
+        const hp = async (s) => Number(/data: ([\d.]+)f/.exec(String(await cmd(s, 'data get entity @e[tag=arma,limit=1] Health', /entity data|No entity/)))?.[1]);
+        for (const [own, other, x] of [[S1, S2, BX - 6.5], [S2, S1, BX + 6.5]]) {
+            await both((s) => cmd(s, 'kill @e[type=!player]')); await cmd(own, `summon minecraft:armadillo ${x} ${Y + 1} ${BZ + 8.5} {Tags:["arma"],NoAI:1b,state:"scared"}`, /Summoned/);
+            assert(await until(async () => (await both(hp)).every((h) => h === 12), 8000), `health before ${await both(hp)}`);
+            await cmd(other, 'damage @e[tag=arma,limit=1] 5 minecraft:generic'); await until(async () => (await both(hp)).every((h) => h === 10), 4000); const h = await both(hp); assert(h.every((v) => v === 10), `5 damage, halved by the shell, left ${h} of 12 health instead of 10`);
+        }
+        await both((s) => cmd(s, 'kill @e[tag=arma]')); return '12 to 10 from both servers';
     });
 };

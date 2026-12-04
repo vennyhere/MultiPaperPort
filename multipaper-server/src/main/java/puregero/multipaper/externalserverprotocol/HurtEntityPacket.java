@@ -95,7 +95,7 @@ public class HurtEntityPacket extends ExternalServerPacket {
         MultiPaper.runSync(() -> {
             try {
                 ServerLevel level = ((CraftWorld) Bukkit.getWorld(world)).getHandle();
-                Entity entity = level.getEntity(uuid);
+                Entity entity = level.getEntityOrPart(uuid);
                 DamageSource source = DamageSourceSerializer.deserialize(entity, level, new FriendlyByteBuf(sourceBytes));
                 sourceBytes.release();
 

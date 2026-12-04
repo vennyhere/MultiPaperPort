@@ -50,3 +50,17 @@
  
      // Purpur start - Ridables
      @Override
+@@ -628,6 +_,13 @@
+     }
+ 
+     public boolean hurt(ServerLevel level, EnderDragonPart part, DamageSource damageSource, float amount) {
++        // MultiPaper start - the owner needs the part that was hit and the damage before it's reduced
++        puregero.multipaper.ExternalServerConnection owner = puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(this);
++        if (owner != null) {
++            owner.send(new puregero.multipaper.externalserverprotocol.HurtEntityPacket(part, damageSource, amount));
++            return true;
++        }
++        // MultiPaper end
+         if (this.phaseManager.getCurrentPhase().getPhase() == EnderDragonPhase.DYING) {
+             return false;
+         } else {
