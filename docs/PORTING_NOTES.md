@@ -159,6 +159,8 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - Removing a lead on one server left invalid leash data on the others, which made saving the animal fail there. Boats, which can be leashed
   since 1.21.6, threw an exception instead of being synced (F12).
 - An item that crossed a chunk border and was merged into another one in the same tick was sent as an empty entity.
+- A position for an entity that has not arrived yet is tried again a tick later. It is ignored now if the entity has arrived in the meantime and
+  belongs to this server or is a projectile: it is older than the entity, and put tridents and arrows back after they had hit a player.
 - Placing a block in another server's chunk was forwarded by the network thread, before the main thread had handled the change of the held
   item that came right before it. Scrolling and clicking at once used the old item there. It is now forwarded by the main thread, after the
   changes of the inventory (F10).

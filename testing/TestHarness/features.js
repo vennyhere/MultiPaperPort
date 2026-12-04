@@ -308,6 +308,11 @@ for (const thing of ['snowball', 'egg']) { await arena(bx); const w = watch(); c
         } await cmd(S1, `clear ${A()}`); await home(); return `lies at the target for both players (${out.join(', ')} blocks away), picked up once`;
     });
 
+    // Only with --throws <number>: rare timing problems of hits right behind the border
+    if (args.throws) await require('./lib').test('F36S', 'Trident stress', async () => {
+        let bad = 0; const off = [1.5, 2, 2.5, 1, 3, 0.5];
+        for (let i = 0; i < Number(args.throws); i++) { const bx = BX + off[i % off.length]; await cmd(S2, `effect give ${B()} minecraft:instant_health 1 5`); await arena(bx); await cmd(S1, `clear ${A()}`); await throwAt('minecraft:trident', true); await sleep(1800); await both((s) => cmd(s, 'tag @e[type=trident] add ftri')); await sleep(300);
+            const p = await both((s) => probe(s, 'ents ftri')), xs = p.map((q) => q.e[0]?.x); if (!xs.every((x) => Math.abs(x - bx) < 2.5)) { bad++; require('./lib').log('BAD', i, 'target', bx - BX, xs.map((x) => x - BX)); } } assert(!bad, `${bad} of ${args.throws} flew on`); return 'ok'; }, 3000000);
     // Compares every position a client gets for a flying arrow with its real path. Returns how many ticks old the worst one was.
     const path = (p) => { const q = { stale: 0, n: 0, jumps: [] }; const on = (n, f) => { const h = (e) => { if (p.registry.entities[e.type]?.name === 'arrow' || e.entityId === q.id) f(e); }; p._client.on(n, h); (q.off ||= []).push(() => p._client.removeListener(n, h)); };
         on('spawn_entity', (e) => { q.id = e.entityId; q.t0 = Date.now(); let v = { ...e.velocity }, o = { x: e.x, y: e.y, z: e.z }; q.sim = [o]; for (let t = 0; t < 200; t++) { o = { x: o.x + v.x, y: o.y + v.y, z: o.z + v.z }; v = { x: v.x * 0.99, y: v.y * 0.99 - 0.05, z: v.z * 0.99 }; q.sim.push(o); } });

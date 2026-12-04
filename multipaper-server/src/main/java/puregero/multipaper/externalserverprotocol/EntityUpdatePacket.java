@@ -5,9 +5,15 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.Visibility;
 import org.apache.logging.log4j.LogManager;
@@ -99,7 +105,17 @@ public class EntityUpdatePacket extends ExternalServerPacket {
                 return;
             }
 
+            if (depth > 0 && isMovement(packet) && (entity instanceof Projectile || !(entity instanceof ServerPlayer) && MultiPaper.isChunkLocal(level, entity.blockPosition()))) {
+                // The entity has been sent after this update, so it's already further. It may even have hit something on this server since
+                return;
+            }
+
             MultiPaperEntitiesHandler.handleEntityUpdate(connection, entity, packet);
         }
+    }
+
+    private static boolean isMovement(Packet<?> packet) {
+        return packet instanceof ClientboundEntityPositionSyncPacket || packet instanceof ClientboundSetEntityMotionPacket
+                || packet instanceof ClientboundMoveEntityPacket || packet instanceof ClientboundTeleportEntityPacket;
     }
 }
