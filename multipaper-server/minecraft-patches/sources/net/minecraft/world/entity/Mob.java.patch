@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -560,6 +_,7 @@
+             for (ItemEntity itemEntity : this.level()
+                 .getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(pickupReach.getX(), pickupReach.getY(), pickupReach.getZ()))) {
+                 if (!itemEntity.isRemoved()
++                    && puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(itemEntity) == null // MultiPaper - don't pick up items of external servers
+                     && !itemEntity.getItem().isEmpty()
+                     && !itemEntity.hasPickUpDelay()
+                     && this.wantsToPickUp(serverLevel, itemEntity.getItem())) {

@@ -377,4 +377,17 @@ for (const thing of ['snowball', 'egg']) { await arena(bx); const w = watch(); c
             assert(top.every((v) => v > 1.5), `${kind} of ${own} rose ${top.map((v) => v.toFixed(2))} blocks`); out.push(`${kind} ${top[0].toFixed(1)}`); await both((s) => cmd(s, `kill @e[tag=${tag}]`));
         } return `thrown up: ${out.join(', ')} blocks`;
     });
+
+    await T('F43', 'Items on both sides of the border are not merged by two servers at once', async () => {
+        const count = () => both(async (s) => num(await probe(s, 'items BRICK'), 'count'));
+        try {
+            for (let r = 0; r < 4; r++) { // Falling items look for others to merge with all the time
+                await both((s) => cmd(s, 'kill @e[type=item]'));
+                await Promise.all([[S1, -0.2], [S2, 0.2]].map(async ([s, dx]) => { for (let z = 1; z < 15; z++) await cmd(s, `summon minecraft:item ${BX + dx} ${Y + 12} ${BZ + z + 0.5} {Item:{id:"minecraft:brick",count:1},PickupDelay:600}`, /Summoned/); }));
+                const ok = await until(async () => (await count()).every((n) => n === 28), 4000, 500), c = await count(); assert(ok && c.every((n) => n === 28), `round ${r + 1}: expected 28 items, servers count ${c}`);
+                await sleep(3000); const d = await count(); assert(d.every((n) => n === 28), `round ${r + 1}: 28 items became ${d}`);
+            }
+        } finally { await both((s) => cmd(s, 'kill @e[type=item]')); }
+        return '4 times 28 items, all are still there';
+    });
 };

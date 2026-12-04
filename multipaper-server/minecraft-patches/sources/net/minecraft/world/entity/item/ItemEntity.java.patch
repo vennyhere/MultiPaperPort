@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/entity/item/ItemEntity.java
++++ b/net/minecraft/world/entity/item/ItemEntity.java
+@@ -272,6 +_,7 @@
+     }
+ 
+     private boolean isMergable() {
++        if (puregero.multipaper.MultiPaperEntityInteractHandler.getOwner(this) != null) return false; // MultiPaper - two servers must not merge the same items at once, some would be lost or duplicated
+         ItemStack item = this.getItem();
+         return this.isAlive() && this.pickupDelay != 32767 && this.age != -32768 && this.age < this.despawnRate && item.getCount() < item.getMaxStackSize(); // Paper - Alternative item-despawn-rate
+     }

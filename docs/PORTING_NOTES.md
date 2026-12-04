@@ -103,7 +103,7 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - **Compression between servers.** Bytes that arrive together with `SetCompressionPacket` are decompressed as well (upstream waits
   100 ms and hopes), and `PacketConsolidationHandler` releases its buffers.
 - **Inventories.** When two servers change the same slot at once, the merged result is sent back to the other server.
-- **Items and experience orbs.** A server ignores updates from other servers for items it owns. Old updates could undo a merge.
+- **Items and experience orbs.** A server ignores updates from other servers for items it owns. Old updates could undo a merge. Only the owner merges an item or orb, or lets a hopper or mob take it. Otherwise two servers could merge two items into each other at the same time, and both were lost. Upstream only had this rule for orbs in `CraftEventFactory`.
 - **Pistons.** `PistonMoveBlockStartPacket`/`EndPacket` keep the moved blocks when the ownership changes during the move.
   The head that a piston puts where another server's block was stays: the other server's "there's air now" arrives later and used to
   remove it (`shouldKeepHead`).

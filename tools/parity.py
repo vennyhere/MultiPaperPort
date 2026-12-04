@@ -21,7 +21,7 @@ TESTS = {
     '0066': 'B01', '0068': 'F20', '0069': 'F07', '0071': 'O06', '0072': 'F03', '0073': 'W-integrity', '0077': 'M20', '0078': 'F25', '0079': 'F01', '0080': 'F08', '0081': 'F01',
     '0082': 'M13', '0084': 'S12', '0086': 'F01', '0088': 'O04 O05', '0090': 'F10', '0091': 'F12', '0092': 'K01', '0093': 'S09', '0094': 'F06', '0095': 'K01', '0097': 'W-integrity', '0100': 'O02',
     '0102': 'M09', '0103': 'F09', '0104': 'F38', '0105': 'F21', '0106': 'F27', '0107': 'M24', '0114': 'M25', '0115': 'H01 H02', '0116': 'O01', '0117': 'F22', '0119': 'O02', '0121': 'F15', '0122': 'F15', '0123': 'F25',
-    '0125': 'F17', '0126': 'F17', '0127': 'F05', '0128': 'M11', '0129': 'F14', '0130': 'M13', '0131': 'M15', '0133': 'F26', '0135': 'F13', '0136': 'F18', '0137': 'M10', '0138': 'F26',
+    '0125': 'F17', '0126': 'F17', '0127': 'F05', '0128': 'M11', '0129': 'F14 F43', '0130': 'M13', '0131': 'M15', '0133': 'F26', '0135': 'F13', '0136': 'F18', '0137': 'M10', '0138': 'F26',
     '0141': 'F19', '0142': 'O02', '0145': 'F06', '0147': 'R02 C04', '0148': 'F20', 'A0001': 'M01 F06', 'A0005': 'F21', 'A0006': 'M25', 'A0007': 'F26', 'A0009': 'F26', 'A0002': 'O03',
 }
 OBSOLETE = {
@@ -56,7 +56,7 @@ AREAS = [
     ('Cross-server block changes', 'S04 S05 F10'), ('Block entity synchronization', 'M03 F09 F11'), ('Entity visibility', 'S03 S14 F25 F30 F32'), ('Entity ownership transfers', 'M15'), ('Player handoff', 'M23 S17 F19 F29'), ('Entity handoff', 'M15 F27'), ('PvP', 'M07'), ('Knockback', 'M07 M11'),
     ('Mace combat', 'M08'), ('Projectiles', 'M09 F33 F34 F35 F36 F37 F38'), ('Ender pearls', 'M10'), ('Wind charges', 'M11 F33'), ('Elytra', 'M12'), ('Inventory synchronization', 'S15 S17 M05 M21 M22'), ('Ender chest synchronization', 'M04'), ('Redstone', 'M13 M14'), ('Mob synchronization', 'M16 F13'),
     ('Vehicles', 'M17 F24 F27'), ('Dimension changes', 'M18 M19 F23'), ('Cross-server teleportation', 'M20'), ('Player disconnect and reconnect', 'R01 K01 F21'), ('Graceful restarts', 'R-restart R01 R02 R03'), ('Unexpected backend crash', 'C03 C04 C05'),
-    ('Master disconnection and recovery', 'C01 C02 C08 K01'), ('Chunk ownership recovery after crashes', 'C01 C02 C03'), ('Data loss prevention', 'C03 C04 K01 R02 R03'), ('Item duplication prevention', 'M21 M22 F10 F12 F14 K01'), ('World corruption prevention', 'W-integrity'),
+    ('Master disconnection and recovery', 'C01 C02 C08 K01'), ('Chunk ownership recovery after crashes', 'C01 C02 C03'), ('Data loss prevention', 'C03 C04 K01 R02 R03'), ('Item duplication prevention', 'M21 M22 F10 F12 F14 F43 K01'), ('World corruption prevention', 'W-integrity'),
     ('Memory and performance', 'K02 K03'), ('Extended stability', 'K01 K02 K03 G-logs'), ('Servers without a connection to each other', 'C06 C07 C09'), ('Chat, also as a real client checks it', 'S01 F31 X-client'), ('`/tick`, statistics, advancements and `setVelocity` on all servers', 'F04 F40 F41 F42'), ('Weather, border, spawn, gamerules, `/forceload` and `/stopwatch`, also on a restarted server', 'S07 S08 S13 F01 C05'), ('Master password', 'A01 A02'), ('Latency 50/100/150/200 ms with jitter', 'LATENCY'),
 ]
 

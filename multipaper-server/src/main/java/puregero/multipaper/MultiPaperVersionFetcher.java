@@ -64,6 +64,7 @@ public class MultiPaperVersionFetcher implements VersionFetcher {
     private static Component getUpdateStatusMessage(@Nonnull String repo, @Nonnull String branch, @Nonnull String versionInfo) {
         int distance;
         try {
+            if (versionInfo.length() >= 7) throw new NumberFormatException(); // A commit id can consist of digits only
             int jenkinsBuild = Integer.parseInt(versionInfo);
             distance = fetchDistanceFromSiteApi(jenkinsBuild, getMinecraftVersion());
         } catch (NumberFormatException ignored) {
