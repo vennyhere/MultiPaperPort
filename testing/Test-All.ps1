@@ -2,7 +2,7 @@
 #
 #   .\Test-All.ps1                   full run (about 1.5 hours, 30 minutes of it are the soak test)
 #   .\Test-All.ps1 -Quick            infrastructure and basic cross-server sync only
-#   .\Test-All.ps1 -Stages wan,soak  only these stages: sync, mechanics, features, issues, persistence, latency, wan, interruption, packs, voice, soak, options
+#   .\Test-All.ps1 -Stages wan,soak  only these stages (recovery is the last part of wan): sync, mechanics, features, issues, persistence, latency, wan, interruption, packs, voice, soak, options
 #   .\Test-All.ps1 -SoakMinutes 120  longer soak
 #   .\Test-All.ps1 -KeepTestData     don't restore the world/player data that existed before the run
 #   .\Test-All.ps1 -ExistingWorlds   test with the current worlds instead of newly generated ones
@@ -191,7 +191,7 @@ try {
     }
 
     # ------------------------------------------------------------ simulated NA/EU network
-    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'interruption', 'packs', 'voice', 'soak' }).Count -gt 0) {
+    if (@($Stages | Where-Object { $_ -in 'latency', 'wan', 'recovery', 'interruption', 'packs', 'voice', 'soak' }).Count -gt 0) {
         Save-Logs
         if (-not $ExistingWorlds -and $Stages -contains 'wan') { # a new End, so that the dragon can be fought again
             & (Join-Path $Root 'Stop-All.ps1') | Out-Host
@@ -217,6 +217,10 @@ try {
             Invoke-Node 'mechanics.js' "issues $WanLatency ms" ($wan + @('--only', 'M00,G398,G900,G397'))
             Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
 
+        }
+        if ($Stages -contains 'recovery' -and $Stages -notcontains 'wan') { # only the recovery part of the wan stage
+            Set-Wan $WanLatency $WanJitter
+            Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
         }
         if ($Stages -contains 'interruption') {
             Set-Wan $WanLatency $WanJitter

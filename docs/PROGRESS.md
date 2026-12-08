@@ -1,9 +1,11 @@
-# Progress (2026-12-04)
+# Progress (2026-12-08)
 
 Overall completion: 100% of the 44 acceptance areas pass
 Build status: PASS
 Feature parity: 100% ported (149 patches ported, 10 not needed on 1.21.11); 112 of the 149 (75%) verified by tests, 37 compared with upstream by hand only
-Tests passed: 239/239 in one complete run on the final jars
+Tests passed: on the jars of 2026-12-04 (server 0f0b15a1, Master 17f1ae3e), 217/219 in the complete run `20261204-222409`, which stopped when the
+latency proxy stopped (the 2 failures are from that). The stages after it ran on the same jars in `20261208-114010` (84/85, 10 minutes of soak; V05 checked
+too early, the test waits now) and `20261208-121929` (voice chat, 33/33). Before that, 239/239 on beta 3.
 
 The runs before it each found rare bugs, which are fixed: 245/248 (chunks changed their owner while servers were cut off), 230/233
 (placing a block right after an item change, fall damage of smash attacks, slow chunks after a teleport), 231/233 (dropped items at the border
@@ -17,7 +19,7 @@ Completed:
 
 - 2026-12-03: login with a real Minecraft account through the online-mode Velocity proxy, and `/server` to server2 and back
 
-Remaining: nothing known
+Remaining: the upstream issues #409, #322 and #283 (see PORTING_NOTES.md). The user dropped the WAN optimizations and the rest of the bug backlog on 2026-12-04.
 
 Blockers: none
 

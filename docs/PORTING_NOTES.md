@@ -173,6 +173,21 @@ These work differently from upstream on purpose. Upstream has the same weaknesse
 - The event based IO ignored it when the priority of a chunk was raised later. After a teleport the main thread waited for the chunk the
   player stands in until hundreds of others had been read, with 100 ms to the Master for more than 10 seconds (`MultiPaperIO.raisePriority`).
 
+- **End gateways (#405)** in chunks of another server did nothing: the player's own server has to use them, like the other portals (G397).
+- **Passengers of a boat that a player of another server steers (#398)** couldn't get out. The tracker only sent what the server of the driver
+  knew about them, so nobody heard that they were sneaking. A player is now always updated by their own server. Getting in or out by a command or
+  plugin is sent to the owner of the vehicle as well (G398).
+- The speed of fireballs, wither skulls and wind charges is sent in a bundle, which can't be encoded. The parts are sent instead (G900).
+- **Containers at the border (#205)**: a new owner of a chunk waits for the last changes of the previous one (`ChunkHandoverPacket`), and a server that only
+  changed the block state of a container of another server doesn't send its old contents (G205).
+- A teleport to chunks that still have to load didn't reach the other servers until they had loaded.
+- **Simple Voice Chat** (`voicechat/`): the server of the speaker decides who hears them and sends the sound to the servers of the listeners,
+  groups and states are synced as player data. Nothing is loaded when the plugin isn't installed.
+- **Resource packs** (`MultiPaperResourcePackHandler`): what the client has answered is kept in the player data, and the same pack isn't sent again.
+
+Upstream issues that are still open: the boss bar of a wither only follows the hits of one server (#409), monsters don't spawn around a
+player in chunks of another server (#322), and the chest of a llama can't be opened while riding it (#283). `issues.js` has a test for each, they fail.
+
 ## Test tools
 See `D:\Serversd\Servers\README.md`. `tools/audit.py` (symbol coverage of upstream hunks), `tools/parity.py` (generates
 FEATURE_PARITY.md and TEST_RESULTS.md), `tools/wan-test.ps1` and `tools/fresh-test.ps1` (rebuild and run single suites),

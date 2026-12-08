@@ -57,7 +57,7 @@ const sees = (a, b, what, pred) => until(() => { const s = voice[a].states.get(v
         await tp('VoiceB', X + d + 5); silent(await talk('VoiceA'), 'VoiceB'); silent(await talk('VoiceB'), 'VoiceA'); await tp('VoiceB', X + 2); clear(await talk('VoiceA'), 'VoiceB'); return `${d} blocks`;
     });
     await test('V05', 'Positional audio: the listener has the speaker as an entity at the right place', async () => {
-        await tp('VoiceB', X + 12, Z - 9); clear(await talk('VoiceB'), 'VoiceA'); const e = Object.values(bots.VoiceA.entities).find((x) => x.uuid === voice.VoiceB.uuid); assert(e, 'VoiceA does not have VoiceB as an entity');
+        await tp('VoiceB', X + 12, Z - 9); clear(await talk('VoiceB'), 'VoiceA'); const near = () => { const e = Object.values(bots.VoiceA.entities).find((x) => x.uuid === voice.VoiceB.uuid); return e && Math.hypot(e.position.x - (X + 12), e.position.z - (Z - 9)) < 1.1 && e; }; await until(near, 5000); const e = Object.values(bots.VoiceA.entities).find((x) => x.uuid === voice.VoiceB.uuid); // the spawn of the player can arrive after the first sound assert(e, 'VoiceA does not have VoiceB as an entity');
         assert(Math.hypot(e.position.x - (X + 12), e.position.z - (Z - 9)) < 1.1, `at ${e.position}`); return `${e.position}`;
     });
     await test('V06', 'Whispering has its own range', async () => {

@@ -50,6 +50,18 @@ names as in `multipaper.yml`.
   see of each other is delayed by the latency between the servers. Fights between regions feel like playing with that ping.
 - Traffic between servers and to the Master is not encrypted. Use a VPN such as WireGuard between the regions.
 
+## Simple Voice Chat and resource packs
+
+- **Simple Voice Chat** works across servers. Install the same version of its Bukkit plugin on every server and its Velocity plugin on the proxy,
+  with the same `voicechat-server.properties` on all servers (distances, groups and codec have to match). Tested with 2.6.27. MultiPaper doesn't
+  need a setting for it.
+  - Players hear each other by distance, in groups and when they whisper, no matter which server they are on. The server of the speaker decides who hears it.
+  - A player stays in their group when they change the server. An empty group is kept for 30 seconds.
+  - Groups that a plugin has made persistent aren't persistent on the other servers.
+  - For sound from another server, `SoundPacketEvent` has the source "plugin" and no sender on the server of the listener.
+  - Sound that is more than half a second late is dropped.
+- **Resource packs**: a pack that the player already has isn't loaded again when they change the server. The pack has to have the same id and hash on both servers.
+
 ## Updating and backups
 
 - Stop everything (`shutdown` on the Master's console), replace both jars, start the Master, then the servers.

@@ -40,7 +40,8 @@ newly generated worlds and restores the backup afterwards, unless `-KeepTestData
 | File | Purpose |
 |---|---|
 | `tests.js` | basic sync, persistence after a restart, latency |
-| `mechanics.js` | gameplay across the border between two servers (M00-M25), `--suite features` runs `features.js` (F01-F28) |
+| `mechanics.js` | gameplay across the border between two servers (M00-M25), `--suite features` runs `features.js` (F01-F45), `--suite issues` runs `issues.js` (reported bugs, G tests) |
+| `packs.js`, `voice.js` | resource packs (`packs-real.js` with a real client) and Simple Voice Chat when changing the server |
 | `recovery.js` | Master restart and crash, server crash, lost link between servers, long interruptions (C00-C09) |
 | `soak.js` | players fight, drop, trade and walk at the border while links are dropped; counts every item (K00-K03) |
 | `options.js` | configuration options, built-in proxy, Master as Velocity plugin (O, B and V tests) |
