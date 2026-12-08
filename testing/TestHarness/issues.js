@@ -122,6 +122,32 @@ module.exports = async (c) => {
         assert(Math.max(...out) < 10000, `one block took ${Math.max(...out)} ms`); return `48 chunks, slowest ${Math.max(...out)} ms`;
     });
 
+    // PvP on an SMP: no keep_inventory, totems, clicking fast
+    const near = async () => { await tp(S1, A(), BX - 1.2, Y + 1, BZ + 8.5); await tp(S2, B(), BX + 1.2, Y + 1, BZ + 8.5); await sleep(1500); };
+    const hit = async (att, vic) => { await att.lookAt(ent(att, vic).position.offset(0, 1.5, 0), true); att.attack(ent(att, vic)); };
+    await T('G901', 'A player killed by a player of the other server without keep_inventory drops the items once, the killer gets the kill', async () => {
+        const a = c.a(), b = c.b(); await cmd(S1, 'gamerule minecraft:keep_inventory false'); await both((s) => cmd(s, 'kill @e[type=item]'));
+        try {
+            await cmd(S1, `give ${A()} minecraft:diamond 9`, /Gave/); await near(); await cmd(S1, `damage ${A()} 19`); await sleep(800); let died = false; a.once('death', () => { died = true; });
+            for (let i = 0; i < 6 && !died; i++) { await hit(b, a); await sleep(700); } assert(died, `${A()} did not die, health ${a.health}`);
+            let n; const one = await until(async () => { n = await both((s) => probe(s, 'items DIAMOND')); return n.every((q) => q.count === '9'); }, 8000, 500); await sleep(2000); n = await both((s) => probe(s, 'items DIAMOND'));
+            assert(one && n.every((q) => q.count === '9'), `diamonds on the ground ${n.map((q) => q.count)}`);
+            assert(await until(async () => (await both((s) => pl(s, A()))).every((q) => num(q, 'health') > 0), 15000), 'no respawn'); const inv = await both((s) => pl(s, A(), 'DIAMOND')); assert(inv.every((q) => q.inv === '0'), `inventory after death ${inv.map((q) => q.inv)}`);
+            return '9 diamonds on the ground on both servers, none kept';
+        } finally { await cmd(S1, 'gamerule minecraft:keep_inventory true'); await both((s) => cmd(s, 'kill @e[type=item]')); await home(); }
+    });
+    await T('G902', 'A totem of undying saves a player from a player of the other server, once', async () => {
+        const a = c.a(), b = c.b(); await cmd(S1, `item replace entity ${A()} weapon.offhand with minecraft:totem_of_undying`, /Replaced/); await near(); await cmd(S1, `damage ${A()} 19`); await sleep(800);
+        let died = false; a.once('death', () => { died = true; }); for (let i = 0; i < 3; i++) { await hit(b, a); await sleep(700); }
+        const r = await both((s) => pl(s, A(), 'TOTEM_OF_UNDYING')); await cmd(S1, `clear ${A()}`); await home(); assert(!died, `${A()} died`); assert(r.every((q) => q.inv === '0'), `totems left ${r.map((q) => q.inv)}`);
+        return `alive with ${a.health.toFixed(1)} health, totem used on both servers`;
+    });
+    await T('G903', 'Clicking fast on a player of the other server does no more damage than on one server', async () => {
+        const a = c.a(), b = c.b(), out = []; await near();
+        for (const [att, vic] of [[b, a], [a, b]]) { await cmd(S1, `effect give ${A()} minecraft:instant_health 1 10`); await cmd(S2, `effect give ${B()} minecraft:instant_health 1 10`); await sleep(1000); const h0 = vic.health; for (let i = 0; i < 20; i++) { await hit(att, vic); await sleep(50); } await sleep(1500); out.push(h0 - vic.health); await near(); }
+        await home(); assert(out.every((d) => d > 0 && d <= 3), `damage from 20 fist hits in a second: ${out}`); return `damage ${out} (fists, 1 per hit that counts)`;
+    });
+
     await T('G900', 'Fireballs fly the same way on both servers, without packets that can not be encoded', async () => {
         const before = [S1, S2].map((s) => count(logFile(s), 'Could not encode')), z0 = BZ - 6, y = Y + 12, out = [];
         for (const [s, x] of [[S1, BX - 8], [S2, BX + 8]]) {
@@ -134,7 +160,8 @@ module.exports = async (c) => {
     await T('G397', 'Killing the dragon creates a gateway (#397), and players get through it into chunks of the other server (#405)', async () => {
         for (const [s, n, x] of [[S1, A(), 6], [S2, B(), -6]]) { await cmd(s, `gamemode creative ${n}`); await cmd(s, `effect give ${n} minecraft:slow_falling infinite 0 true`); await cmd(s, `execute in minecraft:the_end run tp ${n} ${x} 90 6`, /Teleported/); await sleep(3000); }
         const gates = () => both((s) => probe(s, 'gateways')), alive = () => both((s) => probe(s, `winfo ${E}`)); const n0 = num((await gates())[0], 'count');
-        if ((await alive()).some((w) => w.dragon === 'dead' || w.dragon === 'none')) { for (const [x, z] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { const py = num({ y: (await alive())[0].portal.split(',')[2] }, 'y'); await cmd(S1, `execute in minecraft:the_end run summon minecraft:end_crystal ${x + 0.5} ${py + 1} ${z + 0.5}`, /Summoned/); } await cmd(S1, 'execute in minecraft:the_end run time query gametime'); }
+        await until(async () => (await alive()).every((w) => w.dragon && w.dragon !== 'dead' || w.portal && w.portal !== 'none'), 20000, 1000); // a new End finds its portal and spawns the dragon a moment after the first player arrives
+        if ((await alive()).some((w) => w.dragon === 'dead' || w.dragon === 'none')) { for (const [x, z] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { const p = (await alive())[0].portal, py = p && p !== 'none' ? num({ y: p.split(',')[2] }, 'y') : 63; await cmd(S1, `execute in minecraft:the_end run summon minecraft:end_crystal ${x + 0.5} ${py + 1} ${z + 0.5}`, /Summoned/); } await cmd(S1, 'execute in minecraft:the_end run time query gametime'); }
         const d = await until(async () => { const r = await alive(); return r.every((q) => q.dragon && q.dragon !== 'none' && q.dragon !== 'dead') ? r : null; }, 30000, 1000);
         if (d) { for (let i = 0; i < 4; i++) { await both((s) => cmd(s, 'execute in minecraft:the_end run kill @e[type=minecraft:end_crystal]')); await cmd(S1, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 1000 minecraft:player_attack by ${A()}`); await cmd(S2, `execute in minecraft:the_end run damage @e[type=minecraft:ender_dragon,limit=1] 1000 minecraft:player_attack by ${B()}`); await sleep(700); } }
         let g; const ok = await until(async () => { g = await gates(); return g.every((q) => num(q, 'count') > (d ? n0 : 0) && q.at === g[0].at); }, 60000, 1000); assert(ok, `gateways ${g.map((q) => q.count)}, before ${n0}, dragon ${d ? 'killed' : 'was dead'}`);

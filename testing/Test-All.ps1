@@ -181,7 +181,7 @@ try {
     if ($Stages -contains 'mechanics') { Invoke-Node 'mechanics.js' 'mechanics' }
     if ($Stages -contains 'features') { Invoke-Node 'mechanics.js' 'features' @('--suite', 'features') }
     # Not G409 (boss bar of the wither), G322 (monsters spawn around players of the other server) and G283 (chest of a ridden llama): open upstream issues
-    if ($Stages -contains 'issues') { Invoke-Node 'mechanics.js' 'issues' @('--only', 'M00,G400,G398,G388,G205,G210,G284,G272,G412,G900,G397') }
+    if ($Stages -contains 'issues') { Invoke-Node 'mechanics.js' 'issues' @('--only', 'M00,G400,G398,G388,G205,G210,G284,G272,G412,G900,G901,G902,G903,G397') }
 
     if ($Stages -contains 'persistence') {
         if ($Stages -notcontains 'sync') { Invoke-Node 'tests.js' 'sync' @('--phase', 'main') }
@@ -214,7 +214,7 @@ try {
             Set-Wan $WanLatency $WanJitter
             Invoke-Node 'mechanics.js' "mechanics $WanLatency ms" $wan
             Invoke-Node 'mechanics.js' "features $WanLatency ms" ($wan + @('--suite', 'features'))
-            Invoke-Node 'mechanics.js' "issues $WanLatency ms" ($wan + @('--only', 'M00,G398,G900,G397'))
+            Invoke-Node 'mechanics.js' "issues $WanLatency ms" ($wan + @('--only', 'M00,G398,G900,G901,G902,G903,G397'))
             Invoke-Node 'recovery.js' "recovery $WanLatency ms" ($wan + $control)
 
         }
